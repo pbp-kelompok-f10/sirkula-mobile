@@ -1,4 +1,8 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
+
+import 'package:file_selector/file_selector.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,6 +19,32 @@ class _WardrobeApi extends ApiClient {
     {'id': 4, 'name': 'Kategori dengan nama yang sangat panjang'},
   ];
   bool signedIn = true;
+  int uploads = 0;
+  Completer<void>? uploadGate;
+  ApiException? uploadError;
+  Map<String, Object>? createdItem;
+  List<String> uploadedFilenames = [];
+
+  @override
+  Future<Map<String, dynamic>> createWardrobeItem({
+    required String name,
+    required int categoryId,
+    required List<({String filename, Uint8List bytes})> photos,
+  }) async {
+    uploads++;
+    uploadedFilenames = photos.map((photo) => photo.filename).toList();
+    await uploadGate?.future;
+    if (uploadError case final error?) throw error;
+    final item = {
+      'id': 42,
+      'name': name,
+      'category': categoryId,
+      'status': 'active',
+    };
+    createdItem = item;
+    return item;
+  }
+
   int revision = 0;
 
   @override
@@ -35,6 +65,7 @@ class _WardrobeApi extends ApiClient {
     return switch (path) {
       'wardrobe/categories/' => categories,
       'wardrobe/items/' => [
+        ?createdItem,
         {
           'id': 1,
           'name': 'Kaos Hitam',
@@ -144,4 +175,153 @@ void main() {
     expect(find.text('Percakapan Anda'), findsOneWidget);
     expect(api.requestedPaths, contains('outfits/conversations/'));
   });
+
+  testWidgets('validates, previews and submits active clothing at phone size', (
+    tester,
+  ) async {
+    const png =
+        'iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAEElEQVR4nGNI6i+CIwbiOABAMhYxW+g4hQAAAABJRU5ErkJggg==';
+    XFile photo(String name) =>
+        XFile.fromData(base64Decode(png), path: name, name: name);
+    final api = _WardrobeApi()..uploadGate = Completer<void>();
+    final files = [
+      XFile.fromData(
+        Uint8List(5000001),
+        path: 'oversize.png',
+        name: 'oversize.png',
+      ),
+      for (var n = 1; n <= 6; n++) photo('foto-$n.png'),
+    ];
+    addTearDown(api.dispose);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(375, 812);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: WardrobePage(api: api, pickPhotos: () async => files),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Baju'));
+    await tester.pumpAndSettle();
+    final save = find.widgetWithText(FilledButton, 'Simpan');
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(find.text('Masukkan nama pakaian.'), findsOneWidget);
+    expect(find.text('Pilih kategori pakaian.'), findsOneWidget);
+    expect(find.text('Pilih minimal satu foto.'), findsOneWidget);
+    expect(api.uploads, 0);
+
+    final upload = find.text('Tambahkan foto');
+    await tester.ensureVisible(upload);
+    await tester.runAsync(() async {
+      await tester.tap(upload);
+      await tester.pumpAndSettle();
+      for (var attempt = 0; attempt < 30; attempt++) {
+        if (find.text('5 dari 5 foto').evaluate().isNotEmpty) return;
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        await tester.pump();
+      }
+    });
+    await tester.pumpAndSettle();
+    expect(find.text('5 dari 5 foto'), findsOneWidget);
+    expect(find.textContaining('5 MB'), findsOneWidget);
+    expect(find.textContaining('Maksimal 5 foto'), findsOneWidget);
+    await tester.ensureVisible(find.byTooltip('Hapus foto 1'));
+    await tester.tap(find.byTooltip('Hapus foto 1'));
+    await tester.pumpAndSettle();
+    expect(find.text('4 dari 5 foto'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextFormField), '  Kemeja Linen  ');
+    await tester.ensureVisible(find.byType(DropdownButtonFormField<int>));
+    await tester.tap(find.byType(DropdownButtonFormField<int>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kemeja').last);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(api.uploads, 1);
+    expect(find.widgetWithText(FilledButton, 'Menyimpan…'), findsOneWidget);
+    expect(
+      tester
+          .widget<FilledButton>(find.widgetWithText(FilledButton, 'Menyimpan…'))
+          .onPressed,
+      isNull,
+    );
+    expect(api.uploadedFilenames, [
+      'foto-2.png',
+      'foto-3.png',
+      'foto-4.png',
+      'foto-5.png',
+    ]);
+
+    api.uploadError = const ApiException('Unggahan ditolak.', statusCode: 400);
+    api.uploadGate!.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Unggahan ditolak.'), findsOneWidget);
+    expect(find.text('  Kemeja Linen  '), findsOneWidget);
+    expect(find.text('4 dari 5 foto'), findsOneWidget);
+    expect(
+      api.requestedPaths.where((path) => path == 'wardrobe/items/'),
+      hasLength(1),
+    );
+
+    api.uploadError = null;
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(find.text('Tambah pakaian'), findsNothing);
+    expect(api.createdItem, {
+      'id': 42,
+      'name': 'Kemeja Linen',
+      'category': 3,
+      'status': 'active',
+    });
+    expect(find.text('Kemeja Linen'), findsOneWidget);
+    expect(find.text('4 Pakaian'), findsOneWidget);
+    expect(
+      api.requestedPaths.where((path) => path == 'wardrobe/items/'),
+      hasLength(2),
+    );
+  });
+
+  testWidgets(
+    'opens and closes the form on a small landscape viewport with keyboard',
+    (tester) async {
+      final api = _WardrobeApi();
+      addTearDown(api.dispose);
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(680, 320);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: const TextScaler.linear(1.5)),
+            child: child!,
+          ),
+          home: Scaffold(body: WardrobePage(api: api)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Baju'));
+      await tester.pumpAndSettle();
+      tester.view.viewInsets = const FakeViewPadding(bottom: 120);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      tester.view.resetViewInsets();
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Tutup form'));
+      await tester.pumpAndSettle();
+      expect(find.text('Tambah pakaian'), findsNothing);
+      expect(api.uploads, 0);
+    },
+  );
 }

@@ -113,6 +113,90 @@ class ApiClient extends ChangeNotifier {
     return bytes.takeBytes();
   }
 
+  Future<Map<String, dynamic>> createWardrobeItem({
+    required String name,
+    required int categoryId,
+    required List<({String filename, Uint8List bytes})> photos,
+  }) async {
+    final token = _token;
+    if (token == null) {
+      throw const ApiException(
+        'Masuk untuk menambahkan pakaian.',
+        statusCode: 401,
+      );
+    }
+    final itemName = name.trim();
+    if (itemName.isEmpty || categoryId <= 0) {
+      throw const ApiException('Isi nama pakaian dan pilih kategori.');
+    }
+    if (photos.isEmpty || photos.length > 5) {
+      throw const ApiException('Pilih satu sampai lima foto.');
+    }
+    if (photos.any(
+      (photo) => photo.bytes.isEmpty || photo.bytes.length > 5000000,
+    )) {
+      throw const ApiException('Setiap foto harus berukuran maksimal 5 MB.');
+    }
+
+    final revision = _sessionRevision;
+    final abort = Completer<void>();
+    final request =
+        http.AbortableMultipartRequest(
+            'POST',
+            Uri.parse('$baseUrl/api/v1/wardrobe/items/'),
+            abortTrigger: abort.future,
+          )
+          ..followRedirects = false
+          ..headers['Accept'] = 'application/json'
+          ..headers['Authorization'] = 'Token $token'
+          ..fields.addAll({
+            'name': itemName,
+            'category': '$categoryId',
+            'status': 'active',
+          })
+          ..files.addAll(
+            photos.map(
+              (photo) => http.MultipartFile.fromBytes(
+                'photos',
+                photo.bytes,
+                filename: photo.filename,
+              ),
+            ),
+          );
+
+    final http.Response response;
+    try {
+      response = await _client
+          .send(request)
+          .then(http.Response.fromStream)
+          .timeout(
+            const Duration(seconds: 60),
+            onTimeout: () {
+              abort.complete();
+              throw const ApiException(
+                'Waktu unggah habis. Muat ulang lemari sebelum mencoba lagi.',
+              );
+            },
+          );
+    } on http.ClientException {
+      throw const ApiException(
+        'Koneksi unggah terputus. Muat ulang lemari sebelum mencoba lagi.',
+      );
+    }
+    if (revision != _sessionRevision) {
+      throw const ApiException('Sesi telah berubah.', statusCode: 401);
+    }
+
+    final body = _decodeResponse(response);
+    if (body is! Map<String, dynamic>) {
+      throw ApiException(
+        'Respons pakaian tidak valid.',
+        statusCode: response.statusCode,
+      );
+    }
+    return body;
+  }
+
   Future<dynamic> get(String path) => _request('GET', path);
 
   Future<dynamic> post(String path, Map<String, dynamic> data) =>
@@ -141,6 +225,10 @@ class ApiClient extends ChangeNotifier {
         'Tidak dapat terhubung ke server. Periksa koneksi dan alamat API.',
       );
     }
+    return _decodeResponse(response);
+  }
+
+  dynamic _decodeResponse(http.Response response) {
     dynamic body;
     if (response.body.isNotEmpty) {
       try {

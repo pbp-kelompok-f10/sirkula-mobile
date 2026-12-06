@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -82,4 +83,45 @@ void main() {
       expect(requests, hasLength(2));
     },
   );
+
+  test('uploads an active item with repeated photo fields and token', () async {
+    FlutterSecureStorage.setMockInitialValues({'auth_token': 'test-token'});
+    final client = ApiClient(
+      client: MockClient((request) async {
+        expect(request.url.path, '/api/v1/wardrobe/items/');
+        expect(request.method, 'POST');
+        expect(request.followRedirects, isFalse);
+        expect(request.headers['Authorization'], 'Token test-token');
+        expect(
+          request.headers['content-type'],
+          startsWith('multipart/form-data; boundary='),
+        );
+        expect(request.body, contains('name="category"\r\n\r\n7'));
+        expect(request.body, contains('name="name"\r\n\r\nKemeja'));
+        expect(request.body, contains('name="status"\r\n\r\nactive'));
+        expect(request.body, contains('name="photos"; filename="front.jpg"'));
+        expect(request.body, contains('name="photos"; filename="back.jpg"'));
+        return http.Response('{"id":42}', 201);
+      }),
+    );
+    addTearDown(client.dispose);
+
+    Future<Map<String, dynamic>> upload() => client.createWardrobeItem(
+      name: ' Kemeja ',
+      categoryId: 7,
+      photos: [
+        (filename: 'front.jpg', bytes: Uint8List.fromList([1, 2])),
+        (filename: 'back.jpg', bytes: Uint8List.fromList([3, 4])),
+      ],
+    );
+
+    await expectLater(
+      upload(),
+      throwsA(
+        isA<ApiException>().having((error) => error.statusCode, 'status', 401),
+      ),
+    );
+    await client.restoreSession();
+    expect((await upload())['id'], 42);
+  });
 }

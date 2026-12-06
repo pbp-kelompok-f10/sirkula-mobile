@@ -1,8 +1,10 @@
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:sirkula_mobile/core/api_client.dart';
 
 import '../stylist/stylist_page.dart';
 import 'wardrobe_models.dart';
+import 'wardrobe_create_sheet.dart';
 import 'wardrobe_photo.dart';
 
 part 'wardrobe_widgets.dart';
@@ -19,11 +21,13 @@ class WardrobePage extends StatefulWidget {
     required this.api,
     this.onOpenProfile,
     this.onOpenMenu,
+    this.pickPhotos = pickWardrobePhotos,
   });
 
   final ApiClient api;
   final VoidCallback? onOpenProfile;
   final VoidCallback? onOpenMenu;
+  final Future<List<XFile>> Function() pickPhotos;
 
   @override
   State<WardrobePage> createState() => _WardrobePageState();
@@ -144,6 +148,38 @@ class _WardrobePageState extends State<WardrobePage> {
     }
   }
 
+  Future<void> _addItem() async {
+    final api = widget.api;
+    final revision = _sessionRevision;
+    final savedCategory = await showModalBottomSheet<int>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      isDismissible: false,
+      enableDrag: false,
+      backgroundColor: _cream,
+      constraints: const BoxConstraints(maxWidth: 520),
+      builder: (context) => WardrobeCreateSheet(
+        api: api,
+        categories: _categories.values.toList(growable: false),
+        initialCategoryId: _categoryId,
+        pickPhotos: widget.pickPhotos,
+      ),
+    );
+    if (!mounted ||
+        !identical(api, widget.api) ||
+        revision != _sessionRevision ||
+        savedCategory == null) {
+      return;
+    }
+    // Keep the current filter when it already shows the new item.
+    if (_categoryId != null && _categoryId != savedCategory) {
+      setState(() => _categoryId = null);
+    }
+    await _load();
+  }
+
   void _openStylist() {
     Navigator.of(context).push<void>(
       MaterialPageRoute(
@@ -250,6 +286,9 @@ class _WardrobePageState extends State<WardrobePage> {
                         _WardrobeHeader(
                           onOpenProfile: widget.onOpenProfile,
                           onOpenMenu: widget.onOpenMenu,
+                          onAddItem: _authenticated && _loaded
+                              ? _addItem
+                              : null,
                         ),
                         const SizedBox(height: 12),
                         _MixAndMatchBanner(onOpen: _openStylist),

@@ -1,10 +1,11 @@
 part of 'wardrobe_page.dart';
 
 class _WardrobeHeader extends StatelessWidget {
-  const _WardrobeHeader({this.onOpenProfile, this.onOpenMenu});
+  const _WardrobeHeader({this.onOpenProfile, this.onOpenMenu, this.onAddItem});
 
   final VoidCallback? onOpenProfile;
   final VoidCallback? onOpenMenu;
+  final VoidCallback? onAddItem;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -53,10 +54,12 @@ class _WardrobeHeader extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           Tooltip(
-            message: 'Tambah pakaian belum tersedia di aplikasi',
+            message: 'Tambah pakaian',
             child: FilledButton.icon(
-              onPressed: null,
+              onPressed: onAddItem,
               style: FilledButton.styleFrom(
+                backgroundColor: _green,
+                foregroundColor: Colors.white,
                 disabledBackgroundColor: const Color(0xffe5e9e3),
                 disabledForegroundColor: _muted,
                 minimumSize: const Size(70, 36),
