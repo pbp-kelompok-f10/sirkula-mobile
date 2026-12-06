@@ -126,6 +126,24 @@ class _WardrobePageState extends State<WardrobePage> {
     }
   }
 
+  Future<void> _addCategory() async {
+    final api = widget.api;
+    final revision = _sessionRevision;
+    final saved = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (context) => _AddCategorySheet(api: api),
+    );
+    if (mounted &&
+        identical(api, widget.api) &&
+        revision == _sessionRevision &&
+        saved == true) {
+      await _load();
+    }
+  }
+
   void _openStylist() {
     Navigator.of(context).push<void>(
       MaterialPageRoute(
@@ -275,6 +293,7 @@ class _WardrobePageState extends State<WardrobePage> {
                             categories: _categories.values.toList(),
                             selected: _categoryId,
                             onSelect: (id) => setState(() => _categoryId = id),
+                            onAdd: _loaded ? _addCategory : null,
                           ),
                         ],
                         const SizedBox(height: 12),

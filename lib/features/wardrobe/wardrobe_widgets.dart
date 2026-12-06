@@ -245,11 +245,13 @@ class _CategoryFilters extends StatelessWidget {
     required this.categories,
     required this.selected,
     required this.onSelect,
+    this.onAdd,
   });
 
   final List<WardrobeCategory> categories;
   final int? selected;
   final ValueChanged<int?> onSelect;
+  final VoidCallback? onAdd;
 
   @override
   Widget build(BuildContext context) => Row(
@@ -267,6 +269,17 @@ class _CategoryFilters extends StatelessWidget {
             ],
           ),
         ),
+      ),
+      const SizedBox(width: 8),
+      IconButton(
+        tooltip: 'Tambah kategori',
+        onPressed: onAdd,
+        style: IconButton.styleFrom(
+          backgroundColor: const Color(0xffe8eaeb),
+          foregroundColor: _green,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        ),
+        icon: const Icon(Icons.add, size: 19),
       ),
     ],
   );
@@ -377,5 +390,106 @@ class _CollectionNotice extends StatelessWidget {
           TextButton(onPressed: action, child: Text(actionLabel!)),
       ],
     ),
+  );
+}
+
+class _AddCategorySheet extends StatefulWidget {
+  const _AddCategorySheet({required this.api});
+
+  final ApiClient api;
+
+  @override
+  State<_AddCategorySheet> createState() => _AddCategorySheetState();
+}
+
+class _AddCategorySheetState extends State<_AddCategorySheet> {
+  final _name = TextEditingController();
+  late final int _revision = widget.api.sessionRevision;
+  bool _saving = false;
+  String? _error;
+
+  Future<void> _save() async {
+    final name = _name.text.trim();
+    if (name.isEmpty) {
+      setState(() => _error = 'Masukkan nama kategori.');
+      return;
+    }
+    if (_saving || _revision != widget.api.sessionRevision) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await widget.api.post('wardrobe/categories/', {'name': name});
+      if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+        Navigator.of(context).pop(true);
+      }
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _error = error is ApiException
+            ? error.message
+            : 'Kategori tidak dapat disimpan.';
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: widget.api,
+    builder: (context, _) {
+      final sessionChanged = _revision != widget.api.sessionRevision;
+      return SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+            20,
+            0,
+            20,
+            20 + MediaQuery.viewInsetsOf(context).bottom,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Tambah kategori',
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w700,
+                  color: _green,
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _name,
+                enabled: !_saving && !sessionChanged,
+                maxLength: 100,
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) => _save(),
+                decoration: InputDecoration(
+                  labelText: 'Nama kategori',
+                  hintText: 'Contoh: Blus',
+                  border: const OutlineInputBorder(),
+                  errorText: sessionChanged ? 'Sesi telah berubah.' : _error,
+                ),
+              ),
+              const SizedBox(height: 8),
+              FilledButton(
+                onPressed: _saving || sessionChanged ? null : _save,
+                child: Text(_saving ? 'Menyimpan…' : 'Simpan kategori'),
+              ),
+            ],
+          ),
+        ),
+      );
+    },
   );
 }

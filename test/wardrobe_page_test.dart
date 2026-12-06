@@ -54,6 +54,13 @@ class _WardrobeApi extends ApiClient {
   }
 
   @override
+  Future<dynamic> post(String path, Map<String, dynamic> data) async {
+    expect(path, 'wardrobe/categories/');
+    categories.add({'id': 5, 'name': data['name'] as String});
+    return categories.last;
+  }
+
+  @override
   Future<Uint8List> getWardrobePhoto(int photoId) async {
     requestedPhotos.add(photoId);
     throw const ApiException('Foto tidak tersedia.', statusCode: 404);
@@ -110,7 +117,9 @@ void main() {
     );
   }
 
-  testWidgets('links the banner to the existing Stylist', (tester) async {
+  testWidgets('adds a category and links the banner to the existing Stylist', (
+    tester,
+  ) async {
     final api = _WardrobeApi();
     addTearDown(api.dispose);
     await tester.pumpWidget(
@@ -119,6 +128,17 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Tambah kategori'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '  Outer  ');
+    await tester.tap(find.text('Simpan kategori'));
+    await tester.pumpAndSettle();
+    expect(api.categories.last['name'], 'Outer');
+    expect(
+      api.requestedPaths.where((path) => path == 'wardrobe/categories/'),
+      hasLength(2),
+    );
+
     await tester.tap(find.text('Cari Outfit'));
     await tester.pumpAndSettle();
     expect(find.text('Percakapan Anda'), findsOneWidget);
