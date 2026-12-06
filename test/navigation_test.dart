@@ -33,7 +33,12 @@ void main() {
       'Profil',
       'Marketplace',
     ]) {
-      await tester.tap(find.byTooltip('Open navigation menu'));
+      final menu = find.byTooltip('Open navigation menu');
+      final brandedMenu = find.ancestor(
+        of: menu,
+        matching: find.byType(TextButton),
+      );
+      await tester.tap(brandedMenu.evaluate().isNotEmpty ? brandedMenu : menu);
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text(label).last);
       await tester.tap(find.text(label).last);

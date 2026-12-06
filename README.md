@@ -280,6 +280,7 @@ Instal dependensi:
 
 ```bash
 flutter pub get
+dart run build_runner build
 ```
 
 Periksa perangkat yang tersedia:

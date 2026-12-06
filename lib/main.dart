@@ -73,6 +73,9 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   int _selected = 0;
+  final _scaffold = GlobalKey<ScaffoldState>();
+
+  void _select(int index) => setState(() => _selected = index);
 
   static const _destinations = [
     (
@@ -113,24 +116,33 @@ class _AppShellState extends State<AppShell> {
     final pages = [
       MarketplacePage(api: widget.api),
       DiscoveryPage(api: widget.api),
-      WardrobePage(api: widget.api),
+      WardrobePage(
+        api: widget.api,
+        onOpenProfile: () => _select(6),
+        onOpenMenu: () => _scaffold.currentState?.openDrawer(),
+      ),
       StylistPage(api: widget.api),
       TransactionsPage(api: widget.api),
       BarteringPage(api: widget.api),
       ProfilePage(api: widget.api),
     ];
+    final isWardrobe = _selected == 2;
     return Scaffold(
-      appBar: AppBar(
-        title: Text(_destinations[_selected].label),
-        actions: [
-          IconButton(
-            tooltip: 'Profil',
-            onPressed: () => setState(() => _selected = 6),
-            icon: const Icon(Icons.account_circle_outlined),
-          ),
-          const SizedBox(width: 8),
-        ],
-      ),
+      key: _scaffold,
+      backgroundColor: isWardrobe ? const Color(0xfffafbf2) : null,
+      appBar: isWardrobe
+          ? null
+          : AppBar(
+              title: Text(_destinations[_selected].label),
+              actions: [
+                IconButton(
+                  tooltip: 'Profil',
+                  onPressed: () => setState(() => _selected = 6),
+                  icon: const Icon(Icons.account_circle_outlined),
+                ),
+                const SizedBox(width: 8),
+              ],
+            ),
       drawer: NavigationDrawer(
         selectedIndex: _selected,
         onDestinationSelected: (index) {
@@ -167,7 +179,74 @@ class _AppShellState extends State<AppShell> {
             ),
         ],
       ),
-      body: SafeArea(child: pages[_selected]),
+      body: SafeArea(bottom: !isWardrobe, child: pages[_selected]),
+      bottomNavigationBar: isWardrobe
+          ? _WardrobeNavigation(onSelect: _select)
+          : null,
+    );
+  }
+}
+
+class _WardrobeNavigation extends StatelessWidget {
+  const _WardrobeNavigation({required this.onSelect});
+
+  final ValueChanged<int> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    const green = Color(0xff1c472f);
+    const destinations = [
+      (index: 1, label: 'Discovery Map', icon: Icons.explore_outlined),
+      (index: 2, label: 'Wardrobe', icon: Icons.checkroom_outlined),
+      (index: 5, label: 'Barter', icon: Icons.swap_horiz_outlined),
+      (index: 0, label: 'Marketplace', icon: Icons.shopping_bag_outlined),
+      (index: 6, label: 'Profil', icon: Icons.person_outline),
+    ];
+    return Material(
+      color: green,
+      child: SafeArea(
+        top: false,
+        child: Row(
+          children: [
+            for (final destination in destinations)
+              Expanded(
+                child: destination.index == 2
+                    ? Semantics(
+                        selected: true,
+                        child: const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 3),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              CircleAvatar(
+                                radius: 19,
+                                backgroundColor: Color(0xffe2f6ec),
+                                foregroundColor: green,
+                                child: Icon(Icons.checkroom_outlined),
+                              ),
+                              Text(
+                                'Wardrobe',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
+                    : IconButton(
+                        tooltip: destination.label,
+                        onPressed: () => onSelect(destination.index),
+                        color: Colors.white,
+                        icon: Icon(destination.icon),
+                      ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }

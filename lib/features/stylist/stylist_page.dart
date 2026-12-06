@@ -4,9 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:sirkula_mobile/core/api_client.dart';
 
 class StylistPage extends StatefulWidget {
-  const StylistPage({super.key, required this.api});
+  const StylistPage({super.key, required this.api, this.routeTitle});
 
   final ApiClient api;
+  final String? routeTitle;
 
   @override
   State<StylistPage> createState() => _StylistPageState();
@@ -154,9 +155,10 @@ class _StylistPageState extends State<StylistPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final selected = _selected;
+    final routeTitle = widget.routeTitle;
     return Scaffold(
       appBar: selected == null
-          ? null
+          ? (routeTitle == null ? null : AppBar(title: Text(routeTitle)))
           : AppBar(
               leading: BackButton(
                 onPressed: () => setState(() {
