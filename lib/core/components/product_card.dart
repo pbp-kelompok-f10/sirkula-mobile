@@ -10,11 +10,11 @@ const productGridDelegate = SliverGridDelegateWithFixedCrossAxisCount(
   crossAxisCount: 2,
   crossAxisSpacing: SirkulaSpacing.md,
   mainAxisSpacing: SirkulaSpacing.md,
-  childAspectRatio: .66,
+  childAspectRatio: .7,
 );
 
-/// Kartu produk ala Figma: foto di atas berlatar abu-abu, lalu jenis
-/// (Barter/Thrift), nama, dan harga di bawah.
+/// Kartu produk ala Figma: foto di atas, lalu label jenis (Barter/Thrift),
+/// nama, harga (khusus thrift), dan lokasi di bawah.
 /// Data memakai bentuk JSON dari `GET /api/v1/marketplace/products/`.
 class ProductCard extends StatelessWidget {
   const ProductCard({
@@ -22,11 +22,16 @@ class ProductCard extends StatelessWidget {
     required this.api,
     required this.product,
     this.onTap,
+    this.reservePriceSpace = false,
   });
 
   final ApiClient api;
   final Map<String, dynamic> product;
   final VoidCallback? onTap;
+
+  /// Sisakan ruang baris harga pada kartu barter, supaya foto tetap sejajar
+  /// bila kartu barter dan thrift berdampingan dalam satu grid.
+  final bool reservePriceSpace;
 
   bool get isBarter =>
       product['listing_type']?.toString().toUpperCase() == 'BARTER';
@@ -44,53 +49,54 @@ class ProductCard extends StatelessWidget {
             Expanded(
               child: ProductPhoto(api: api, image: product['image']),
             ),
-            const Divider(),
             Padding(
-              padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+              padding: const EdgeInsets.fromLTRB(10, 10, 10, 12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   SirkulaTag(isBarter ? 'Barter' : 'Thrift'),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 6),
                   Text(
                     '${product['name'] ?? ''}',
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                  Text(
-                    isBarter ? 'Tukar barang' : formatRupiah(product['price']),
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
+                      fontSize: 12,
+                      height: 1.3,
+                      fontWeight: FontWeight.w600,
                       color: SirkulaColors.text,
                     ),
                   ),
-                  if (location.isNotEmpty)
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.location_on_outlined,
-                          size: 12,
-                          color: SirkulaColors.textMuted,
+                  // Barang barter tidak punya harga, cukup label di atas.
+                  if (!isBarter || reservePriceSpace) ...[
+                    const SizedBox(height: 4),
+                    Visibility(
+                      visible: !isBarter,
+                      maintainSize: true,
+                      maintainAnimation: true,
+                      maintainState: true,
+                      child: Text(
+                        isBarter ? '' : formatRupiah(product['price']),
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: SirkulaColors.primary,
                         ),
-                        const SizedBox(width: 2),
-                        Expanded(
-                          child: Text(
-                            location,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 10,
-                              color: SirkulaColors.textMuted,
-                            ),
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
+                  ],
+                  if (location.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      location,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 10,
+                        color: SirkulaColors.textMuted,
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),

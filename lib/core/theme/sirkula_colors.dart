@@ -21,9 +21,18 @@ abstract final class SirkulaColors {
   /// Hijau sangat muda: latar ikon terpilih di navbar.
   static const accentSoft = Color(0xffe3f2e8);
 
+  /// Hijau pucat: latar tombol ikon, kotak kategori, dan label produk.
+  static const mint = Color(0xffecf3e4);
+
+  /// Kuning-lime terang: tombol dan aksen di atas latar hijau tua.
+  static const highlight = Color(0xffe3ef92);
+
+  /// Krem kekuningan: kartu ajakan (misalnya kartu Wardrobe di Beranda).
+  static const beige = Color(0xffefecd6);
+
   // Netral
-  /// Latar halaman.
-  static const background = Color(0xffffffff);
+  /// Latar halaman (putih gading).
+  static const background = Color(0xfffefef9);
 
   /// Latar krem untuk kartu login/register dan chip.
   static const cream = Color(0xfffbfbf1);

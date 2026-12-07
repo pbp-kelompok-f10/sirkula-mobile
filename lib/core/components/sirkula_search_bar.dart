@@ -64,7 +64,7 @@ class SirkulaSearchBar extends StatelessWidget {
 }
 
 /// Tombol ikon kotak 44×44, seperti di samping kolom pencarian Figma.
-/// [filled] hijau muda (default) atau outline hijau tua.
+/// [filled] berlatar hijau pucat (default) atau outline hijau tua.
 class SquareIconButton extends StatelessWidget {
   const SquareIconButton({
     super.key,
@@ -88,8 +88,8 @@ class SquareIconButton extends StatelessWidget {
         onPressed: onPressed,
         padding: EdgeInsets.zero,
         style: IconButton.styleFrom(
-          backgroundColor: filled ? SirkulaColors.accent : Colors.transparent,
-          foregroundColor: filled ? Colors.white : SirkulaColors.primary,
+          backgroundColor: filled ? SirkulaColors.mint : Colors.transparent,
+          foregroundColor: SirkulaColors.primary,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(SirkulaRadius.sm + 2),
             side: filled

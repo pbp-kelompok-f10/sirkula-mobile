@@ -150,12 +150,12 @@ abstract final class SirkulaTheme {
         padding: const EdgeInsets.symmetric(horizontal: SirkulaSpacing.sm),
       ),
       cardTheme: CardThemeData(
-        color: SirkulaColors.background,
+        color: Colors.white,
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(SirkulaRadius.md),
-          side: const BorderSide(color: SirkulaColors.border),
+          side: const BorderSide(color: Color(0xffe4e4dc)),
         ),
       ),
       checkboxTheme: CheckboxThemeData(

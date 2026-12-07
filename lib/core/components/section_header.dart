@@ -23,9 +23,9 @@ class SectionHeader extends StatelessWidget {
           child: Text(
             title,
             style: const TextStyle(
-              fontSize: 15,
+              fontSize: 16,
               fontWeight: FontWeight.w600,
-              color: SirkulaColors.textStrong,
+              color: SirkulaColors.primary,
             ),
           ),
         ),
@@ -42,13 +42,14 @@ class SectionHeader extends StatelessWidget {
                     seeAllLabel,
                     style: const TextStyle(
                       fontSize: 11,
-                      color: SirkulaColors.accent,
+                      fontWeight: FontWeight.w600,
+                      color: SirkulaColors.primary,
                     ),
                   ),
                   const Icon(
                     Icons.chevron_right,
                     size: 14,
-                    color: SirkulaColors.accent,
+                    color: SirkulaColors.primary,
                   ),
                 ],
               ),
