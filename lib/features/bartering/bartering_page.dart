@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:sirkula_mobile/core/api_client.dart';
+import 'offer_detail_page.dart';
 
 class BarteringPage extends StatefulWidget {
   const BarteringPage({super.key, required this.api});
@@ -158,6 +159,17 @@ class _BarteringPageState extends State<BarteringPage> {
             for (final offer in _offers!)
               _OfferCard(
                 offer: Map<String, dynamic>.from(offer as Map),
+                onTap: () async {
+                  await Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => OfferDetailPage(
+                        api: widget.api,
+                        offerId: offer['id'],
+                      ),
+                    ),
+                  );
+                  if (mounted) _load();
+                },
               ),
             const SizedBox(height: 16),
             Text(
@@ -457,8 +469,9 @@ class _CreateOfferSheetState extends State<_CreateOfferSheet> {
 }
 
 class _OfferCard extends StatelessWidget {
-  const _OfferCard({required this.offer});
+  const _OfferCard({required this.offer, required this.onTap});
   final Map<String, dynamic> offer;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) => Card(
@@ -469,54 +482,72 @@ class _OfferCard extends StatelessWidget {
       side: const BorderSide(color: Color(0xFFD5E0D8)),
     ),
     margin: const EdgeInsets.only(bottom: 12),
-    child: Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Penawaran #${offer['id']}',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    color: const Color(0xFF1A3C2B),
-                    fontWeight: FontWeight.bold,
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Penawaran #${offer['id']}',
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      color: const Color(0xFF1A3C2B),
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
-              ),
-              Chip(
-                backgroundColor: const Color(0xFFE8F1EA),
-                label: Text(
-                  _status('${offer['status']}'),
-                  style: const TextStyle(
-                    color: Color(0xFF1A3C2B),
-                    fontWeight: FontWeight.w600,
-                    fontSize: 12,
+                Chip(
+                  backgroundColor: const Color(0xFFE8F1EA),
+                  label: Text(
+                    _status('${offer['status']}'),
+                    style: const TextStyle(
+                      color: Color(0xFF1A3C2B),
+                      fontWeight: FontWeight.w600,
+                      fontSize: 12,
+                    ),
                   ),
                 ),
-              ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text('Produk ditawarkan: #${offer['offered_product']}'),
+            Text('Produk diminta: #${offer['requested_product']}'),
+            if ((offer['message'] as String? ?? '').isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text('Pesan: ${offer['message']}'),
             ],
-          ),
-          const SizedBox(height: 8),
-          Text('Produk ditawarkan: #${offer['offered_product']}'),
-          Text('Produk diminta: #${offer['requested_product']}'),
-          if ((offer['message'] as String? ?? '').isNotEmpty) ...[
+            if ((offer['proposer_tracking_number'] as String? ?? '').isNotEmpty)
+              Text('Resi pengaju: ${offer['proposer_tracking_number']}'),
+            if ((offer['recipient_tracking_number'] as String? ?? '').isNotEmpty)
+              Text('Resi penerima: ${offer['recipient_tracking_number']}'),
             const SizedBox(height: 8),
-            Text('Pesan: ${offer['message']}'),
-          ],
-          if ((offer['proposer_tracking_number'] as String? ?? '').isNotEmpty)
-            Text('Resi pengaju: ${offer['proposer_tracking_number']}'),
-          if ((offer['recipient_tracking_number'] as String? ?? '').isNotEmpty)
-            Text('Resi penerima: ${offer['recipient_tracking_number']}'),
-          if (offer['created_at'] != null) ...[
-            const SizedBox(height: 8),
-            Text(
-              'Dibuat: ${_date(offer['created_at'])}',
-              style: Theme.of(context).textTheme.bodySmall,
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                if (offer['created_at'] != null)
+                  Text(
+                    'Dibuat: ${_date(offer['created_at'])}',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  )
+                else
+                  const SizedBox.shrink(),
+                const Text(
+                  'Lihat detail →',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF1A3C2B),
+                  ),
+                ),
+              ],
             ),
           ],
-        ],
+        ),
       ),
     ),
   );
