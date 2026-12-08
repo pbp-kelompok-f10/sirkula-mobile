@@ -138,22 +138,74 @@ class ApiClient extends ChangeNotifier {
       throw const ApiException('Setiap foto harus berukuran maksimal 5 MB.');
     }
 
-    final revision = _sessionRevision;
+    return _saveWardrobeItem(
+      method: 'POST',
+      path: 'wardrobe/items/',
+      fields: {'name': itemName, 'category': '$categoryId', 'status': 'active'},
+      photos: photos,
+    );
+  }
+
+  Future<Map<String, dynamic>> updateWardrobeItem({
+    required int itemId,
+    required String name,
+    required int categoryId,
+    required List<({String filename, Uint8List bytes})> newPhotos,
+    required List<int> deletePhotoIds,
+  }) {
+    final itemName = name.trim();
+    if (itemName.isEmpty || itemName.length > 100 || categoryId <= 0) {
+      throw const ApiException(
+        'Isi nama maksimal 100 karakter dan pilih kategori.',
+      );
+    }
+    if (newPhotos.length > 5 ||
+        newPhotos.any(
+          (photo) => photo.bytes.isEmpty || photo.bytes.length > 5000000,
+        )) {
+      throw const ApiException(
+        'Pilih maksimal lima foto baru, masing-masing maksimal 5 MB.',
+      );
+    }
+    return _saveWardrobeItem(
+      method: 'PATCH',
+      path: 'wardrobe/items/$itemId/',
+      fields: {
+        'name': itemName,
+        'category': '$categoryId',
+        for (final (index, id) in deletePhotoIds.indexed)
+          'delete_photos[$index]': '$id',
+      },
+      photos: newPhotos,
+    );
+  }
+
+  Future<void> deleteWardrobeItem(int itemId) async {
+    final abort = Completer<void>();
+    await _sendWardrobeMutation(
+      http.AbortableRequest(
+        'DELETE',
+        Uri.parse('$baseUrl/api/v1/wardrobe/items/$itemId/'),
+        abortTrigger: abort.future,
+      ),
+      abort,
+    );
+  }
+
+  Future<Map<String, dynamic>> _saveWardrobeItem({
+    required String method,
+    required String path,
+    required Map<String, String> fields,
+    required List<({String filename, Uint8List bytes})> photos,
+  }) async {
     final abort = Completer<void>();
     final request =
         http.AbortableMultipartRequest(
-            'POST',
-            Uri.parse('$baseUrl/api/v1/wardrobe/items/'),
+            method,
+            Uri.parse('$baseUrl/api/v1/$path'),
             abortTrigger: abort.future,
           )
-          ..followRedirects = false
-          ..headers['Accept'] = 'application/json'
-          ..headers['Authorization'] = 'Token $token'
-          ..fields.addAll({
-            'name': itemName,
-            'category': '$categoryId',
-            'status': 'active',
-          })
+          ..fields.addAll(fields)
           ..files.addAll(
             photos.map(
               (photo) => http.MultipartFile.fromBytes(
@@ -163,7 +215,27 @@ class ApiClient extends ChangeNotifier {
               ),
             ),
           );
+    final body = await _sendWardrobeMutation(request, abort);
+    if (body is Map<String, dynamic>) return body;
+    throw const ApiException('Respons pakaian tidak valid.');
+  }
 
+  Future<dynamic> _sendWardrobeMutation(
+    http.BaseRequest request,
+    Completer<void> abort,
+  ) async {
+    final token = _token;
+    if (token == null) {
+      throw const ApiException(
+        'Masuk untuk mengelola pakaian.',
+        statusCode: 401,
+      );
+    }
+    final revision = _sessionRevision;
+    request
+      ..followRedirects = false
+      ..headers['Accept'] = 'application/json'
+      ..headers['Authorization'] = 'Token $token';
     final http.Response response;
     try {
       response = await _client
@@ -174,27 +246,19 @@ class ApiClient extends ChangeNotifier {
             onTimeout: () {
               abort.complete();
               throw const ApiException(
-                'Waktu unggah habis. Muat ulang lemari sebelum mencoba lagi.',
+                'Waktu habis. Muat ulang lemari untuk memeriksa hasilnya.',
               );
             },
           );
     } on http.ClientException {
       throw const ApiException(
-        'Koneksi unggah terputus. Muat ulang lemari sebelum mencoba lagi.',
+        'Koneksi terputus. Muat ulang lemari untuk memeriksa hasilnya.',
       );
     }
     if (revision != _sessionRevision) {
       throw const ApiException('Sesi telah berubah.', statusCode: 401);
     }
-
-    final body = _decodeResponse(response);
-    if (body is! Map<String, dynamic>) {
-      throw ApiException(
-        'Respons pakaian tidak valid.',
-        statusCode: response.statusCode,
-      );
-    }
-    return body;
+    return _decodeResponse(response);
   }
 
   Future<dynamic> get(String path) => _request('GET', path);

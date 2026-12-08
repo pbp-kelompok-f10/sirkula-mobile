@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:sirkula_mobile/core/api_client.dart';
 
 import 'wardrobe_models.dart';
+import 'wardrobe_photo.dart';
 
 Future<List<XFile>> pickWardrobePhotos() => openFiles(
   acceptedTypeGroups: const [
@@ -31,12 +32,14 @@ class WardrobeCreateSheet extends StatefulWidget {
     required this.categories,
     required this.pickPhotos,
     this.initialCategoryId,
+    this.item,
   });
 
   final ApiClient api;
   final List<WardrobeCategory> categories;
   final Future<List<XFile>> Function() pickPhotos;
   final int? initialCategoryId;
+  final WardrobeItem? item;
 
   @override
   State<WardrobeCreateSheet> createState() => _WardrobeCreateSheetState();
@@ -52,7 +55,15 @@ class _WardrobeCreateSheetState extends State<WardrobeCreateSheet> {
 
   final _form = GlobalKey<FormState>();
   final _photos = <_Photo>[];
+  final _removedPhotoIds = <int>{};
   late final int _revision;
+
+  Iterable<WardrobePhoto> get _retainedPhotos =>
+      (widget.item?.images ?? const <WardrobePhoto>[]).where(
+        (photo) => !_removedPhotoIds.contains(photo.id),
+      );
+
+  int get _photoCount => _retainedPhotos.length + _photos.length;
   late int? _categoryId;
   String _name = '';
   bool _picking = false;
@@ -68,8 +79,12 @@ class _WardrobeCreateSheetState extends State<WardrobeCreateSheet> {
   void initState() {
     super.initState();
     _revision = widget.api.sessionRevision;
-    _categoryId = widget.categories.any((c) => c.id == widget.initialCategoryId)
+    _name = widget.item?.name ?? '';
+    final categoryId = widget.item == null
         ? widget.initialCategoryId
+        : widget.item!.categoryId;
+    _categoryId = widget.categories.any((c) => c.id == categoryId)
+        ? categoryId
         : null;
     widget.api.addListener(_sessionChanged);
   }
@@ -84,7 +99,7 @@ class _WardrobeCreateSheetState extends State<WardrobeCreateSheet> {
   }
 
   Future<void> _pick() async {
-    if (_picking || _saving || !_sameSession || _photos.length >= _maxPhotos) {
+    if (_picking || _saving || !_sameSession || _photoCount >= _maxPhotos) {
       return;
     }
     setState(() {
@@ -96,7 +111,7 @@ class _WardrobeCreateSheetState extends State<WardrobeCreateSheet> {
     try {
       final files = await widget.pickPhotos();
       if (!mounted || !_sameSession) return;
-      final available = _maxPhotos - _photos.length;
+      final available = _maxPhotos - _photoCount;
       for (final file in files) {
         if (accepted.length == available) {
           warnings.add('Maksimal 5 foto untuk satu pakaian.');
@@ -160,10 +175,10 @@ class _WardrobeCreateSheetState extends State<WardrobeCreateSheet> {
     if (_saving || _picking || !_sameSession) return;
     final valid = _form.currentState!.validate();
     final categoryId = _categoryId;
-    if (!valid || categoryId == null || _photos.isEmpty) {
+    if (!valid || categoryId == null || _photoCount == 0) {
       setState(() {
         _submitted = true;
-        if (_photos.isEmpty) _photoError ??= 'Pilih minimal satu foto.';
+        if (_photoCount == 0) _photoError ??= 'Pilih minimal satu foto.';
       });
       return;
     }
@@ -174,11 +189,22 @@ class _WardrobeCreateSheetState extends State<WardrobeCreateSheet> {
       _submitError = null;
     });
     try {
-      await widget.api.createWardrobeItem(
-        name: _name.trim(),
-        categoryId: categoryId,
-        photos: List.of(_photos),
-      );
+      final item = widget.item;
+      if (item == null) {
+        await widget.api.createWardrobeItem(
+          name: _name.trim(),
+          categoryId: categoryId,
+          photos: List.of(_photos),
+        );
+      } else {
+        await widget.api.updateWardrobeItem(
+          itemId: item.id,
+          name: _name.trim(),
+          categoryId: categoryId,
+          newPhotos: List.of(_photos),
+          deletePhotoIds: _removedPhotoIds.toList(),
+        );
+      }
       if (mounted &&
           _sameSession &&
           ModalRoute.of(context)?.isCurrent == true) {
@@ -242,10 +268,12 @@ class _WardrobeCreateSheetState extends State<WardrobeCreateSheet> {
                 children: [
                   Row(
                     children: [
-                      const Expanded(
+                      Expanded(
                         child: Text(
-                          'Tambah pakaian',
-                          style: TextStyle(
+                          widget.item == null
+                              ? 'Tambah pakaian'
+                              : 'Edit pakaian',
+                          style: const TextStyle(
                             fontSize: 22,
                             fontWeight: FontWeight.w700,
                             color: _green,
@@ -261,12 +289,13 @@ class _WardrobeCreateSheetState extends State<WardrobeCreateSheet> {
                       ),
                     ],
                   ),
-                  const Text(
-                    'Tambahkan item ke lemari virtualmu.',
-                    style: TextStyle(color: _muted),
-                  ),
+                  if (widget.item == null)
+                    const Text(
+                      'Tambahkan item ke lemari virtualmu.',
+                      style: TextStyle(color: _muted),
+                    ),
                   const SizedBox(height: 16),
-                  _uploadArea(enabled),
+                  if (sameSession) _uploadArea(enabled),
                   if (_photoError != null) ...[
                     const SizedBox(height: 8),
                     _errorText(_photoError!, colors.error),
@@ -282,6 +311,7 @@ class _WardrobeCreateSheetState extends State<WardrobeCreateSheet> {
                   const SizedBox(height: 6),
                   TextFormField(
                     key: ValueKey(('name', sameSession)),
+                    initialValue: sameSession ? _name : '',
                     enabled: enabled,
                     maxLength: 100,
                     onChanged: (value) => _name = value,
@@ -378,7 +408,7 @@ class _WardrobeCreateSheetState extends State<WardrobeCreateSheet> {
   );
 
   Widget _uploadArea(bool enabled) {
-    if (_photos.isEmpty) {
+    if (_photoCount == 0) {
       return OutlinedButton(
         onPressed: enabled ? _pick : null,
         style: OutlinedButton.styleFrom(
@@ -413,7 +443,7 @@ class _WardrobeCreateSheetState extends State<WardrobeCreateSheet> {
         Padding(
           padding: const EdgeInsets.only(bottom: 8),
           child: Text(
-            '${_photos.length} dari $_maxPhotos foto',
+            '$_photoCount dari $_maxPhotos foto',
             style: const TextStyle(color: _muted),
           ),
         ),
@@ -421,6 +451,33 @@ class _WardrobeCreateSheetState extends State<WardrobeCreateSheet> {
           spacing: 8,
           runSpacing: 8,
           children: [
+            for (final (index, photo) in _retainedPhotos.indexed)
+              SizedBox.square(
+                key: ValueKey(photo.id),
+                dimension: 84,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    WardrobePhotoView(api: widget.api, photoId: photo.id),
+                    Align(
+                      alignment: Alignment.topRight,
+                      child: IconButton(
+                        tooltip: 'Hapus foto tersimpan ${index + 1}',
+                        onPressed: enabled
+                            ? () => setState(() {
+                                _removedPhotoIds.add(photo.id);
+                                _photoError = null;
+                              })
+                            : null,
+                        style: IconButton.styleFrom(
+                          backgroundColor: Colors.white,
+                        ),
+                        icon: const Icon(Icons.close, size: 17, color: _green),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             for (final (index, photo) in _photos.indexed)
               SizedBox.square(
                 key: ObjectKey(photo.bytes),
@@ -459,7 +516,7 @@ class _WardrobeCreateSheetState extends State<WardrobeCreateSheet> {
               ),
           ],
         ),
-        if (_photos.length < _maxPhotos)
+        if (_photoCount < _maxPhotos)
           TextButton.icon(
             onPressed: enabled ? _pick : null,
             icon: const Icon(Icons.add_photo_alternate_outlined),

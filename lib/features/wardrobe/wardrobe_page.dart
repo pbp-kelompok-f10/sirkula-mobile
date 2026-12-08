@@ -189,61 +189,233 @@ class _WardrobePageState extends State<WardrobePage> {
     );
   }
 
-  void _openItem(WardrobeItem item) {
+  Future<void> _openItem(WardrobeItem item) async {
     final api = widget.api;
-    final revision = _sessionRevision;
-    final category = _categories[item.categoryId]?.name;
-    final photos = [...item.images]
-      ..sort((a, b) => a.position.compareTo(b.position));
-    showModalBottomSheet<void>(
+    final revision = api.sessionRevision;
+
+    Future<WardrobeItem> fetchDetail() async {
+      final json = await api.get('wardrobe/items/${item.id}/');
+      return WardrobeItem.fromJson(json as Map<String, dynamic>);
+    }
+
+    var detail = fetchDetail();
+    var busy = false;
+    bool sameSession() =>
+        identical(api, widget.api) &&
+        api.isAuthenticated &&
+        api.sessionRevision == revision;
+
+    final changed = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
+      isDismissible: false,
+      enableDrag: false,
       showDragHandle: true,
-      builder: (context) => ListenableBuilder(
-        listenable: api,
-        builder: (context, _) => SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-            child: api.sessionRevision != revision
-                ? const Text('Sesi telah berubah.')
-                : Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        item.displayName,
-                        style: Theme.of(context).textTheme.titleLarge,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setSheetState) => ListenableBuilder(
+          listenable: api,
+          builder: (context, _) => PopScope(
+            canPop: !busy,
+            child: SafeArea(
+              top: false,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: IconButton(
+                        tooltip: 'Tutup detail',
+                        onPressed: busy
+                            ? null
+                            : () => Navigator.of(context).pop(),
+                        icon: const Icon(Icons.close),
                       ),
-                      const SizedBox(height: 4),
-                      Text(category ?? 'Tanpa kategori'),
-                      if (photos.isNotEmpty) ...[
-                        const SizedBox(height: 12),
-                        SizedBox(
-                          height: 192,
-                          child: ListView.separated(
-                            scrollDirection: Axis.horizontal,
-                            itemCount: photos.length,
-                            separatorBuilder: (_, _) =>
-                                const SizedBox(width: 12),
-                            itemBuilder: (context, index) => SizedBox(
-                              width: 192,
-                              child: WardrobePhotoView(
-                                api: api,
-                                photoId: photos[index].id,
-                                label: 'Foto ${index + 1} ${item.displayName}',
-                              ),
+                    ),
+                    FutureBuilder<WardrobeItem>(
+                      future: detail,
+                      builder: (context, snapshot) {
+                        if (!sameSession()) {
+                          return const Text('Sesi telah berubah.');
+                        }
+                        if (snapshot.connectionState != ConnectionState.done) {
+                          return const Center(
+                            child: CircularProgressIndicator(),
+                          );
+                        }
+                        final current = snapshot.data;
+                        if (snapshot.hasError || current == null) {
+                          return _CollectionNotice(
+                            message: 'Detail pakaian tidak dapat dimuat.',
+                            actionLabel: 'Coba lagi',
+                            action: () =>
+                                setSheetState(() => detail = fetchDetail()),
+                          );
+                        }
+
+                        final category = _categories[current.categoryId]?.name;
+                        final photos = [...current.images]
+                          ..sort((a, b) => a.position.compareTo(b.position));
+                        Future<void> mutate(
+                          Future<bool> Function() action,
+                        ) async {
+                          if (busy || !sameSession()) return;
+                          setSheetState(() => busy = true);
+                          try {
+                            final saved = await action();
+                            if (context.mounted &&
+                                sameSession() &&
+                                saved &&
+                                ModalRoute.of(context)?.isCurrent == true) {
+                              Navigator.of(context).pop(true);
+                            }
+                          } on ApiException catch (error) {
+                            if (context.mounted && sameSession()) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text(error.message)),
+                              );
+                            }
+                          } finally {
+                            if (context.mounted &&
+                                ModalRoute.of(context)?.isCurrent == true) {
+                              setSheetState(() => busy = false);
+                            }
+                          }
+                        }
+
+                        return Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              current.displayName,
+                              style: Theme.of(context).textTheme.titleLarge,
                             ),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
+                            const SizedBox(height: 4),
+                            Text(category ?? 'Tanpa kategori'),
+                            if (photos.isNotEmpty) ...[
+                              const SizedBox(height: 12),
+                              SizedBox(
+                                height: 192,
+                                child: ListView.separated(
+                                  scrollDirection: Axis.horizontal,
+                                  itemCount: photos.length,
+                                  separatorBuilder: (_, _) =>
+                                      const SizedBox(width: 12),
+                                  itemBuilder: (context, index) => SizedBox(
+                                    width: 192,
+                                    child: WardrobePhotoView(
+                                      api: api,
+                                      photoId: photos[index].id,
+                                      label:
+                                          'Foto ${index + 1} ${current.displayName}',
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: 16),
+                            Wrap(
+                              spacing: 8,
+                              children: [
+                                OutlinedButton(
+                                  onPressed: busy
+                                      ? null
+                                      : () => mutate(() async {
+                                          final categoryId =
+                                              await showModalBottomSheet<int>(
+                                                context: context,
+                                                isScrollControlled: true,
+                                                useSafeArea: true,
+                                                isDismissible: false,
+                                                enableDrag: false,
+                                                builder: (_) =>
+                                                    WardrobeCreateSheet(
+                                                      api: api,
+                                                      categories: _categories
+                                                          .values
+                                                          .toList(
+                                                            growable: false,
+                                                          ),
+                                                      pickPhotos:
+                                                          widget.pickPhotos,
+                                                      item: current,
+                                                    ),
+                                              );
+                                          return categoryId != null;
+                                        }),
+                                  child: const Text('Edit'),
+                                ),
+                                FilledButton(
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: Theme.of(context)
+                                        .colorScheme
+                                        .error,
+                                    foregroundColor: Theme.of(context)
+                                        .colorScheme
+                                        .onError,
+                                  ),
+                                  onPressed: busy
+                                      ? null
+                                      : () => mutate(() async {
+                                          final confirmed =
+                                              await _confirmDelete(
+                                                context,
+                                                current,
+                                              );
+                                          if (!confirmed ||
+                                              !context.mounted ||
+                                              !sameSession()) {
+                                            return false;
+                                          }
+                                          await api.deleteWardrobeItem(
+                                            current.id,
+                                          );
+                                          return true;
+                                        }),
+                                  child: const Text('Hapus'),
+                                ),
+                              ],
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
         ),
       ),
     );
+    if (mounted && changed == true && sameSession()) await _load();
+  }
+
+  Future<bool> _confirmDelete(BuildContext context, WardrobeItem item) async {
+    return await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Hapus pakaian?'),
+            content: Text(
+              '“${item.displayName}” dan fotonya akan dihapus permanen.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(false),
+                child: const Text('Batal'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(context).pop(true),
+                child: const Text('Hapus permanen'),
+              ),
+            ],
+          ),
+        ) ??
+        false;
   }
 
   @override

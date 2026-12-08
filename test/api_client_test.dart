@@ -124,4 +124,42 @@ void main() {
     await client.restoreSession();
     expect((await upload())['id'], 42);
   });
+
+  test(
+    'patch sends photo replacements and delete accepts an empty 204',
+    () async {
+      FlutterSecureStorage.setMockInitialValues({'auth_token': 'test-token'});
+      final methods = <String>[];
+      final client = ApiClient(
+        client: MockClient((request) async {
+          methods.add(request.method);
+          expect(request.url.path, '/api/v1/wardrobe/items/42/');
+          expect(request.headers['Authorization'], 'Token test-token');
+          expect(request.followRedirects, isFalse);
+          if (request.method == 'PATCH') {
+            expect(request.body, contains('name="delete_photos[0]"\r\n\r\n11'));
+            expect(request.body, contains('name="photos"; filename="new.png"'));
+            return http.Response('{"id":42}', 200);
+          }
+          expect(request.method, 'DELETE');
+          expect(request.body, isEmpty);
+          return http.Response('', 204);
+        }),
+      );
+      addTearDown(client.dispose);
+      await client.restoreSession();
+      final item = await client.updateWardrobeItem(
+        itemId: 42,
+        name: 'Kemeja',
+        categoryId: 3,
+        newPhotos: [
+          (filename: 'new.png', bytes: Uint8List.fromList([1, 2])),
+        ],
+        deletePhotoIds: [11],
+      );
+      expect(item['id'], 42);
+      await client.deleteWardrobeItem(42);
+      expect(methods, ['PATCH', 'DELETE']);
+    },
+  );
 }

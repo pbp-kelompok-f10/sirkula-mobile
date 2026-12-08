@@ -45,6 +45,32 @@ class _WardrobeApi extends ApiClient {
     return item;
   }
 
+  String? editedName;
+  List<int> removedPhotoIds = [];
+  bool deleted = false;
+
+  @override
+  Future<Map<String, dynamic>> updateWardrobeItem({
+    required int itemId,
+    required String name,
+    required int categoryId,
+    required List<({String filename, Uint8List bytes})> newPhotos,
+    required List<int> deletePhotoIds,
+  }) async {
+    expect(itemId, 1);
+    expect(categoryId, 3);
+    expect(newPhotos, isEmpty);
+    removedPhotoIds = deletePhotoIds;
+    editedName = name;
+    return {'id': itemId};
+  }
+
+  @override
+  Future<void> deleteWardrobeItem(int itemId) async {
+    expect(itemId, 1);
+    deleted = true;
+  }
+
   int revision = 0;
 
   @override
@@ -64,18 +90,29 @@ class _WardrobeApi extends ApiClient {
     requestedPaths.add(path);
     return switch (path) {
       'wardrobe/categories/' => categories,
+      'wardrobe/items/1/' => {
+        'id': 1,
+        'name': editedName ?? 'Kemeja Hitam Terbaru',
+        'status': 'active',
+        'category': 3,
+        'images': [
+          {'id': 13, 'position': 1, 'url': '/photo/'},
+          {'id': 14, 'position': 2, 'url': '/photo-2/'},
+        ],
+      },
       'wardrobe/items/' => [
         ?createdItem,
-        {
-          'id': 1,
-          'name': 'Kaos Hitam',
-          'status': 'active',
-          'category': 1,
-          'images': [
-            {'id': 12, 'position': 2, 'url': '/second/'},
-            {'id': 11, 'position': 1, 'url': '/first/'},
-          ],
-        },
+        if (!deleted)
+          {
+            'id': 1,
+            'name': editedName ?? 'Kaos Hitam',
+            'status': 'active',
+            'category': 1,
+            'images': [
+              {'id': 12, 'position': 2, 'url': '/second/'},
+              {'id': 11, 'position': 1, 'url': '/first/'},
+            ],
+          },
         {'id': 2, 'name': 'Jeans Biru', 'status': 'active', 'category': 2},
         {'id': 3, 'name': 'Blus Satin', 'status': 'active', 'category': null},
         {'id': 4, 'name': 'Draft Rahasia', 'status': 'draft', 'category': 1},
@@ -147,6 +184,72 @@ void main() {
       },
     );
   }
+
+  testWidgets('opens fresh clothing detail and clears it on sign-out', (
+    tester,
+  ) async {
+    final api = _WardrobeApi();
+    addTearDown(api.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: WardrobePage(api: api)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final card = find.text('Kaos Hitam');
+    await tester.ensureVisible(card);
+    await tester.tap(card);
+    await tester.pumpAndSettle();
+
+    expect(api.requestedPaths, contains('wardrobe/items/1/'));
+    expect(find.text('Kemeja Hitam Terbaru'), findsOneWidget);
+    expect(api.requestedPhotos, contains(13));
+
+    api.signOut();
+    await tester.pumpAndSettle();
+    expect(find.text('Kemeja Hitam Terbaru'), findsNothing);
+    expect(find.text('Sesi telah berubah.'), findsOneWidget);
+  });
+
+  testWidgets(
+    'edits from detail, refreshes, and deletes only after confirmation',
+    (tester) async {
+      final api = _WardrobeApi();
+      addTearDown(api.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: WardrobePage(api: api)),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      Future<void> tapVisible(Finder target) async {
+        await tester.ensureVisible(target);
+        await tester.tap(target);
+        await tester.pumpAndSettle();
+      }
+
+      await tapVisible(find.text('Kaos Hitam'));
+      await tapVisible(find.text('Edit'));
+      expect(find.text('Kemeja Hitam Terbaru'), findsWidgets);
+      await tapVisible(find.byTooltip('Hapus foto tersimpan 1'));
+      final name = find.byType(TextFormField);
+      await tester.ensureVisible(name);
+      await tester.enterText(name, 'Kemeja untuk demo');
+      await tapVisible(find.text('Simpan'));
+      expect(api.removedPhotoIds, [13]);
+      expect(find.text('Kemeja untuk demo'), findsOneWidget);
+
+      await tapVisible(find.text('Kemeja untuk demo'));
+      await tapVisible(find.text('Hapus'));
+      await tapVisible(find.text('Batal'));
+      expect(api.deleted, isFalse);
+      await tapVisible(find.text('Hapus'));
+      await tapVisible(find.text('Hapus permanen'));
+      expect(api.deleted, isTrue);
+      expect(find.text('Kemeja untuk demo'), findsNothing);
+    },
+  );
 
   testWidgets('adds a category and links the banner to the existing Stylist', (
     tester,
