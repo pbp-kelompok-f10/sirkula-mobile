@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:sirkula_mobile/core/api_client.dart';
+import 'barter_mou_page.dart';
 
 class OfferDetailPage extends StatefulWidget {
   const OfferDetailPage({
@@ -21,6 +22,7 @@ class _OfferDetailPageState extends State<OfferDetailPage> {
   dynamic _requestedProduct;
   bool _loading = true;
   bool _acting = false;
+  bool _mouAgreed = false;
   Object? _error;
 
   @override
@@ -66,6 +68,33 @@ class _OfferDetailPageState extends State<OfferDetailPage> {
         _error = e;
         _loading = false;
       });
+    }
+  }
+
+  Future<void> _openMouPage() async {
+    final offer = _offer as Map<String, dynamic>?;
+    final offeredMap = _offeredProduct as Map<String, dynamic>?;
+    final requestedMap = _requestedProduct as Map<String, dynamic>?;
+
+    final offeredName =
+        '${offeredMap?['name'] ?? 'Produk #${offer?['offered_product']}'}';
+    final requestedName =
+        '${requestedMap?['name'] ?? 'Produk #${offer?['requested_product']}'}';
+
+    final agreed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => BarterMouPage(
+          offerId: widget.offerId,
+          offeredProductName: offeredName,
+          requestedProductName: requestedName,
+          createdAt: offer?['created_at'],
+          initialAgreed: _mouAgreed,
+        ),
+      ),
+    );
+
+    if (agreed == true && mounted) {
+      setState(() => _mouAgreed = true);
     }
   }
 
@@ -187,7 +216,7 @@ class _OfferDetailPageState extends State<OfferDetailPage> {
                   child: ListView(
                     padding: const EdgeInsets.all(16),
                     children: [
-                      // Bubble Produk Target (sesuai Chat.png)
+                      // Bubble Produk Target
                       Align(
                         alignment: Alignment.centerRight,
                         child: _ProductBubbleCard(
@@ -226,7 +255,7 @@ class _OfferDetailPageState extends State<OfferDetailPage> {
                         const SizedBox(height: 12),
                       ],
 
-                      // Bubble Produk yang Ditawarkan (sesuai Chat.png)
+                      // Bubble Produk yang Ditawarkan
                       Align(
                         alignment: Alignment.centerRight,
                         child: _ProductBubbleCard(
@@ -245,6 +274,7 @@ class _OfferDetailPageState extends State<OfferDetailPage> {
                           (offer?['recipient_tracking_number'] as String? ?? '')
                               .isNotEmpty)
                         Container(
+                          margin: const EdgeInsets.only(bottom: 16),
                           padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(
                             color: Colors.white,
@@ -280,16 +310,77 @@ class _OfferDetailPageState extends State<OfferDetailPage> {
                           ),
                         ),
 
-                      // Info Persetujuan Barter
-                      if (status == 'ACCEPTED') ...[
-                        const SizedBox(height: 20),
-                        const Text(
-                          'Pemilik produk menyetujui permintaan barter.\nSilakan lanjut mengisi surat persetujuan & konfirmasi pengiriman.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 13.5,
-                            color: Color(0xFF1A3C2B),
+                      // Bridge menuju BarterMouPage
+                      if (status == 'PENDING' || status == 'ACCEPTED') ...[
+                        if (status == 'ACCEPTED') ...[
+                          const Text(
+                            'Pemilik produk menyetujui permintaan barter.\nSilakan isi surat persetujuan (MoU) & konfirmasi pengiriman.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 13.5,
+                              color: Color(0xFF1A3C2B),
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                        ],
+                        InkWell(
+                          onTap: _openMouPage,
+                          borderRadius: BorderRadius.circular(14),
+                          child: Container(
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: _mouAgreed
+                                  ? const Color(0xFFE8F1EA)
+                                  : Colors.white,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: const Color(0xFF1A3C2B),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  _mouAgreed
+                                      ? Icons.verified_rounded
+                                      : Icons.description_outlined,
+                                  color: const Color(0xFF1A3C2B),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        _mouAgreed
+                                            ? 'MoU Barter Telah Disetujui'
+                                            : 'Surat Kesepakatan Barter (MoU)',
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 13.5,
+                                          color: Color(0xFF1A3C2B),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        _mouAgreed
+                                            ? 'Ketuk untuk meninjau ulang isi MoU'
+                                            : 'Ketuk untuk membaca & menyetujui Pasal 1–7',
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          color: Color(0xFF5A655E),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const Icon(
+                                  Icons.chevron_right_rounded,
+                                  color: Color(0xFF1A3C2B),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ],
@@ -297,7 +388,7 @@ class _OfferDetailPageState extends State<OfferDetailPage> {
                   ),
                 ),
 
-                // Panel Aksi Status (POST bartering/offers/{id}/{action}/)
+                // Panel Aksi Status
                 if (_acting)
                   const Padding(
                     padding: EdgeInsets.all(16),
