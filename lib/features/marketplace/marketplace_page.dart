@@ -1,9 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:sirkula_mobile/core/api_client.dart';
-import 'cart_page.dart';
+import 'package:sirkula_mobile/features/discovery/discovery_page.dart';
+import 'package:sirkula_mobile/features/marketplace/cart_page.dart';
+import 'package:sirkula_mobile/features/marketplace/marketplace_models.dart';
+import 'package:sirkula_mobile/features/marketplace/marketplace_repository.dart';
+import 'package:sirkula_mobile/features/marketplace/marketplace_widgets.dart';
+import 'package:sirkula_mobile/features/marketplace/product_detail_page.dart';
+import 'package:sirkula_mobile/features/marketplace/seller_products_page.dart';
 
 class MarketplacePage extends StatefulWidget {
   const MarketplacePage({super.key, required this.api});
+
   final ApiClient api;
 
   @override
@@ -11,44 +18,42 @@ class MarketplacePage extends StatefulWidget {
 }
 
 class _MarketplacePageState extends State<MarketplacePage> {
-  final _search = TextEditingController();
-  List<dynamic> _products = [];
+  late final MarketplaceRepository _repository;
+  final _searchController = TextEditingController();
+  MarketplaceFilter _filter = const MarketplaceFilter();
+  List<MarketplaceProduct> _products = const [];
   bool _loading = true;
   Object? _error;
-  String _query = '';
-  int _request = 0;
+  int _requestId = 0;
 
   @override
   void initState() {
     super.initState();
+    _repository = MarketplaceRepository(widget.api);
     _load();
   }
 
   @override
   void dispose() {
-    _search.dispose();
+    _searchController.dispose();
     super.dispose();
   }
 
   Future<void> _load() async {
-    final request = ++_request;
+    final requestId = ++_requestId;
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
-      final params = _query.isEmpty
-          ? ''
-          : '?${Uri(queryParameters: {'q': _query}).query}';
-      final data = await widget.api.get('marketplace/products/$params');
-      final items = data is List ? data : (data as Map)['results'] as List;
-      if (!mounted || request != _request) return;
+      final items = await _repository.fetchCatalog(_filter);
+      if (!mounted || requestId != _requestId) return;
       setState(() {
         _products = items;
         _loading = false;
       });
     } catch (error) {
-      if (!mounted || request != _request) return;
+      if (!mounted || requestId != _requestId) return;
       setState(() {
         _error = error;
         _loading = false;
@@ -56,405 +61,463 @@ class _MarketplacePageState extends State<MarketplacePage> {
     }
   }
 
-  void _submit() {
-    _query = _search.text.trim();
+  void _submitSearch() {
     FocusScope.of(context).unfocus();
+    setState(() {
+      _filter = _filter.copyWith(query: _searchController.text.trim());
+    });
+    _load();
+  }
+
+  void _toggleListingType(String type) {
+    setState(() {
+      if (_filter.listingType == type) {
+        _filter = _filter.copyWith(clearListingType: true);
+      } else {
+        _filter = _filter.copyWith(listingType: type);
+      }
+    });
+    _load();
+  }
+
+  void _cycleSort() {
+    final nextSort = switch (_filter.sort) {
+      'newest' => 'price_asc',
+      'price_asc' => 'price_desc',
+      _ => 'newest',
+    };
+    setState(() {
+      _filter = _filter.copyWith(sort: nextSort);
+    });
+    _load();
+  }
+
+  String get _sortLabel => switch (_filter.sort) {
+    'price_asc' => 'Termurah',
+    'price_desc' => 'Termahal',
+    _ => 'Terbaru',
+  };
+
+  Future<void> _openFilterSheet() async {
+    final nextFilter = await showModalBottomSheet<MarketplaceFilter>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (context) => MarketplaceFilterSheet(
+        initialFilter: _filter,
+        onOpenMap: () {
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => Scaffold(
+                appBar: AppBar(title: const Text('Discovery Map')),
+                body: DiscoveryPage(api: widget.api),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+    if (nextFilter == null || !mounted) return;
+    setState(() => _filter = nextFilter);
     _load();
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final extraFilters = _filter.activeFilterCount;
     return Scaffold(
-      backgroundColor: const Color(0xFFF9FAF9),
+      backgroundColor: MarketplacePalette.background,
       body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Header: Title & Tombol ke Cart
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 2),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'Shop',
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF1A3C2B),
-                    ),
-                  ),
-                  InkWell(
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const CartPage()),
-                    ),
-                    borderRadius: BorderRadius.circular(12),
-                    child: Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFE8F1EA),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Icon(
-                        Icons.add_shopping_cart_rounded,
-                        color: Color(0xFF1A3C2B),
-                        size: 22,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const Padding(
-              padding: EdgeInsets.fromLTRB(16, 0, 16, 12),
-              child: Text(
-                'Temukan barang baik di sekitarmu.',
-                style: TextStyle(fontSize: 13, color: Color(0xFF5A655E)),
-              ),
-            ),
-
-            // Search Bar (Styling desain baru, logika tetap sama)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: TextField(
-                controller: _search,
-                textInputAction: TextInputAction.search,
-                onSubmitted: (_) => _submit(),
-                decoration: InputDecoration(
-                  hintText: 'Cari baju, thrift atau barter...',
-                  hintStyle: const TextStyle(
-                    fontSize: 13.5,
-                    color: Color(0xFF7D8580),
-                  ),
-                  prefixIcon: const Icon(
-                    Icons.search,
-                    color: Color(0xFF3E4A43),
-                  ),
-                  suffixIcon: IconButton(
-                    onPressed: _submit,
-                    icon: const Icon(
-                      Icons.arrow_forward,
-                      color: Color(0xFF1A3C2B),
-                    ),
-                    tooltip: 'Cari produk',
-                  ),
-                  filled: true,
-                  fillColor: const Color(0xFFECEEED),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide.none,
-                  ),
-                  contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                ),
-              ),
-            ),
-
-            // Bagian Bawah Tetap Sama Seperti Kode Asli
-            Expanded(
-              child: _loading
-                  ? const Center(child: CircularProgressIndicator())
-                  : _error != null
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              'Produk tidak dapat dimuat: $_error',
-                              textAlign: TextAlign.center,
+        child: RefreshIndicator(
+          onRefresh: _load,
+          child: CustomScrollView(
+            slivers: [
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Shop',
+                                  style: TextStyle(
+                                    fontSize: 22,
+                                    fontWeight: FontWeight.w700,
+                                    color: MarketplacePalette.heading,
+                                  ),
+                                ),
+                                SizedBox(height: 2),
+                                Text(
+                                  'Temukan barang baik di sekitarmu.',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    color: MarketplacePalette.muted,
+                                  ),
+                                ),
+                              ],
                             ),
-                            const SizedBox(height: 12),
-                            FilledButton.tonal(
-                              onPressed: _load,
-                              child: const Text('Coba lagi'),
+                          ),
+                          Tooltip(
+                            message: 'Produk Saya',
+                            child: Material(
+                              color: Colors.white,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                side: const BorderSide(
+                                  color: MarketplacePalette.border,
+                                ),
+                              ),
+                              child: InkWell(
+                                key: const Key('marketplace-seller-button'),
+                                borderRadius: BorderRadius.circular(12),
+                                onTap: () => Navigator.of(context)
+                                    .push(
+                                      MaterialPageRoute<void>(
+                                        builder: (_) =>
+                                            SellerProductsPage(api: widget.api),
+                                      ),
+                                    )
+                                    .then((_) => _load()),
+                                child: const SizedBox(
+                                  width: 44,
+                                  height: 44,
+                                  child: Icon(
+                                    Icons.inventory_2_outlined,
+                                    color: MarketplacePalette.primary,
+                                    size: 20,
+                                  ),
+                                ),
+                              ),
                             ),
-                          ],
+                          ),
+                          const SizedBox(width: 8),
+                          Tooltip(
+                            message: 'Buka keranjang',
+                            child: Material(
+                              color: MarketplacePalette.softMint,
+                              borderRadius: BorderRadius.circular(12),
+                              child: InkWell(
+                                key: const Key('marketplace-cart-button'),
+                                borderRadius: BorderRadius.circular(12),
+                                onTap: () => Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => CartPage(api: widget.api),
+                                  ),
+                                ),
+                                child: const SizedBox(
+                                  width: 44,
+                                  height: 44,
+                                  child: Icon(
+                                    Icons.add_shopping_cart_rounded,
+                                    color: MarketplacePalette.primary,
+                                    size: 22,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      TextField(
+                        controller: _searchController,
+                        textInputAction: TextInputAction.search,
+                        onSubmitted: (_) => _submitSearch(),
+                        decoration: InputDecoration(
+                          hintText: 'Cari baju, thrift atau barter...',
+                          hintStyle: const TextStyle(
+                            color: MarketplacePalette.muted,
+                            fontSize: 14,
+                          ),
+                          prefixIcon: const Icon(
+                            Icons.search,
+                            color: MarketplacePalette.heading,
+                          ),
+                          suffixIcon: _searchController.text.isNotEmpty
+                              ? IconButton(
+                                  icon: const Icon(Icons.close, size: 18),
+                                  onPressed: () {
+                                    _searchController.clear();
+                                    _submitSearch();
+                                  },
+                                )
+                              : IconButton(
+                                  icon: const Icon(
+                                    Icons.arrow_forward,
+                                    size: 18,
+                                    color: MarketplacePalette.primary,
+                                  ),
+                                  tooltip: 'Cari produk',
+                                  onPressed: _submitSearch,
+                                ),
+                          filled: true,
+                          fillColor: MarketplacePalette.searchFill,
+                          contentPadding: const EdgeInsets.symmetric(
+                            vertical: 12,
+                            horizontal: 14,
+                          ),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide.none,
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide.none,
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: const BorderSide(
+                              color: MarketplacePalette.primary,
+                              width: 1.5,
+                            ),
+                          ),
                         ),
                       ),
-                    )
-                  : _products.isEmpty
-                  ? const Center(
-                      child: Text(
-                        'Belum ada produk yang tersedia.',
-                        style: TextStyle(color: Color(0xFF7D8580)),
+                      const SizedBox(height: 14),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _ShopFilterButton(
+                              key: const Key('marketplace-filter-button'),
+                              label: extraFilters > 0
+                                  ? 'Filter ($extraFilters)'
+                                  : 'Filter',
+                              background: MarketplacePalette.lime,
+                              foreground: MarketplacePalette.primary,
+                              onTap: _openFilterSheet,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: _ShopFilterButton(
+                              label: 'Barter',
+                              background: _filter.listingType == 'BARTER'
+                                  ? MarketplacePalette.primary
+                                  : Colors.white,
+                              foreground: _filter.listingType == 'BARTER'
+                                  ? Colors.white
+                                  : MarketplacePalette.primary,
+                              borderColor: _filter.listingType == 'BARTER'
+                                  ? MarketplacePalette.primary
+                                  : MarketplacePalette.border,
+                              onTap: () => _toggleListingType('BARTER'),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: _ShopFilterButton(
+                              label: 'Thrift',
+                              background: _filter.listingType == 'THRIFT'
+                                  ? MarketplacePalette.primary
+                                  : Colors.white,
+                              foreground: _filter.listingType == 'THRIFT'
+                                  ? Colors.white
+                                  : MarketplacePalette.primary,
+                              borderColor: _filter.listingType == 'THRIFT'
+                                  ? MarketplacePalette.primary
+                                  : MarketplacePalette.border,
+                              onTap: () => _toggleListingType('THRIFT'),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: _ShopFilterButton(
+                              key: const Key('marketplace-sort-button'),
+                              label: _sortLabel,
+                              background: Colors.transparent,
+                              foreground: MarketplacePalette.primary,
+                              onTap: _cycleSort,
+                            ),
+                          ),
+                        ],
                       ),
-                    )
-                  : RefreshIndicator(
-                      onRefresh: _load,
-                      child: LayoutBuilder(
-                        builder: (context, constraints) {
-                          final columns = constraints.maxWidth >= 900
-                              ? 4
-                              : constraints.maxWidth >= 600
-                              ? 3
-                              : 2;
-                          return GridView.builder(
-                            padding: const EdgeInsets.all(16),
-                            gridDelegate:
-                                SliverGridDelegateWithFixedCrossAxisCount(
-                                  crossAxisCount: columns,
-                                  crossAxisSpacing: 12,
-                                  mainAxisSpacing: 12,
-                                  childAspectRatio: .68,
-                                ),
-                            itemCount: _products.length,
-                            itemBuilder: (context, index) {
-                              final product = Map<String, dynamic>.from(
-                                _products[index] as Map,
-                              );
-                              return Card(
-                                clipBehavior: Clip.antiAlias,
-                                child: InkWell(
-                                  onTap: () => Navigator.of(context).push(
-                                    MaterialPageRoute(
-                                      builder: (_) => _ProductDetailPage(
-                                        api: widget.api,
-                                        id: product['id'],
-                                      ),
-                                    ),
-                                  ),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Expanded(
-                                        child: SizedBox(
-                                          width: double.infinity,
-                                          child: _ProductImage(
-                                            api: widget.api,
-                                            image: product['image'],
-                                          ),
-                                        ),
-                                      ),
-                                      Padding(
-                                        padding: const EdgeInsets.all(12),
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              '${product['name'] ?? ''}',
-                                              maxLines: 2,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: theme.textTheme.titleSmall,
-                                            ),
-                                            const SizedBox(height: 4),
-                                            Text(
-                                              _price(product['price']),
-                                              style: TextStyle(
-                                                color:
-                                                    theme.colorScheme.primary,
-                                                fontWeight: FontWeight.bold,
-                                              ),
-                                            ),
-                                            if ((product['location'] ?? '')
-                                                .toString()
-                                                .isNotEmpty)
-                                              Text(
-                                                '${product['location']}',
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style:
-                                                    theme.textTheme.bodySmall,
-                                              ),
-                                          ],
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              );
-                            },
-                          );
-                        },
+                      const SizedBox(height: 18),
+                      Row(
+                        children: [
+                          const Expanded(
+                            child: Text(
+                              'Pilihan di dekatmu',
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w700,
+                                color: MarketplacePalette.heading,
+                              ),
+                            ),
+                          ),
+                          Text(
+                            '${_products.length} barang',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                              color: MarketplacePalette.muted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              if (_loading)
+                const SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else if (_error != null)
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'Produk tidak dapat dimuat: $_error',
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 12),
+                          FilledButton.tonal(
+                            onPressed: _load,
+                            child: const Text('Coba lagi'),
+                          ),
+                        ],
                       ),
                     ),
-            ),
-          ],
+                  ),
+                )
+              else if (_products.isEmpty)
+                const SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Center(
+                    child: Text(
+                      'Tidak ada produk yang ditemukan.',
+                      style: TextStyle(color: MarketplacePalette.muted),
+                    ),
+                  ),
+                )
+              else
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  sliver: SliverLayoutBuilder(
+                    builder: (context, constraints) {
+                      final width = constraints.crossAxisExtent;
+                      final columns = width >= 900
+                          ? 4
+                          : width >= 600
+                          ? 3
+                          : 2;
+                      return SliverGrid(
+                        delegate: SliverChildBuilderDelegate((context, index) {
+                          final product = _products[index];
+                          return MarketplaceProductCard(
+                            api: widget.api,
+                            product: product,
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => ProductDetailPage(
+                                  api: widget.api,
+                                  productId: product.id,
+                                ),
+                              ),
+                            ),
+                          );
+                        }, childCount: _products.length),
+                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: columns,
+                          crossAxisSpacing: 12,
+                          mainAxisSpacing: 12,
+                          childAspectRatio: 0.65,
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+                  child: Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: MarketplacePalette.bannerBg,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: const Text(
+                      'Barang lama, kesempatan baru. Yuk, mulai barter!',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                        color: MarketplacePalette.heading,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-String _price(dynamic value) {
-  if (value == null || value.toString().isEmpty) {
-    return 'Harga tidak dicantumkan';
-  }
-  final number = double.tryParse(value.toString());
-  if (number == null) return 'Rp $value';
-  final parts = number
-      .toStringAsFixed(number.truncateToDouble() == number ? 0 : 2)
-      .split('.');
-  final digits = parts[0].replaceAllMapped(
-    RegExp(r'\B(?=(\d{3})+(?!\d))'),
-    (_) => '.',
-  );
-  return 'Rp $digits${parts.length > 1 ? ',${parts[1]}' : ''}';
-}
+class _ShopFilterButton extends StatelessWidget {
+  const _ShopFilterButton({
+    super.key,
+    required this.label,
+    required this.background,
+    required this.foreground,
+    required this.onTap,
+    this.borderColor,
+  });
 
-class _ProductImage extends StatelessWidget {
-  const _ProductImage({required this.api, required this.image});
-  final ApiClient api;
-  final dynamic image;
+  final String label;
+  final Color background;
+  final Color foreground;
+  final Color? borderColor;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final value = image?.toString() ?? '';
-    final placeholder = ColoredBox(
-      color: Theme.of(context).colorScheme.surfaceContainerHighest,
-      child: const Center(child: Icon(Icons.checkroom_outlined, size: 40)),
-    );
-    if (value.isEmpty) return placeholder;
-    final url = Uri.parse(api.baseUrl).resolve(value).toString();
-    return Image.network(
-      url,
-      fit: BoxFit.cover,
-      errorBuilder: (_, _, _) => placeholder,
-    );
-  }
-}
-
-class _ProductDetailPage extends StatefulWidget {
-  const _ProductDetailPage({required this.api, required this.id});
-  final ApiClient api;
-  final dynamic id;
-  @override
-  State<_ProductDetailPage> createState() => _ProductDetailPageState();
-}
-
-class _ProductDetailPageState extends State<_ProductDetailPage> {
-  Map<String, dynamic>? _product;
-  Object? _error;
-  bool _loading = true;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      final data = await widget.api.get('marketplace/products/${widget.id}/');
-      if (!mounted) return;
-      setState(() {
-        _product = Map<String, dynamic>.from(data as Map);
-        _loading = false;
-      });
-    } catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _error = error;
-        _loading = false;
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final product = _product;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Detail produk')),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _error != null
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'Detail produk tidak dapat dimuat: $_error',
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 12),
-                    FilledButton.tonal(
-                      onPressed: _load,
-                      child: const Text('Coba lagi'),
-                    ),
-                  ],
+    return Material(
+      color: background,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: borderColor == null
+            ? BorderSide.none
+            : BorderSide(color: borderColor!, width: 1.6),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: SizedBox(
+          height: 42,
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: foreground,
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
-            )
-          : product == null
-          ? const Center(child: Text('Produk tidak ditemukan.'))
-          : ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                SizedBox(
-                  height: 280,
-                  child: _ProductImage(
-                    api: widget.api,
-                    image: product['image'],
-                  ),
-                ),
-                const SizedBox(height: 20),
-                Text(
-                  '${product['name'] ?? ''}',
-                  style: theme.textTheme.headlineSmall,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  _price(product['price']),
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    color: theme.colorScheme.primary,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                for (final entry in <String, dynamic>{
-                  'Jenis': product['listing_type'],
-                  'Merek': product['brand'],
-                  'Ukuran': product['size'],
-                  'Lokasi': product['location'],
-                  'Lama pemakaian': product['usage_duration'],
-                  'Alasan barter': product['barter_reason'],
-                  'Barang yang diinginkan': product['barter_wanted'],
-                  'Deskripsi': product['description'],
-                }.entries)
-                  if (entry.value != null &&
-                      entry.value.toString().trim().isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(entry.key, style: theme.textTheme.labelLarge),
-                          const SizedBox(height: 4),
-                          Text('${entry.value}'),
-                        ],
-                      ),
-                    ),
-                if (product['gallery'] is List &&
-                    (product['gallery'] as List).isNotEmpty) ...[
-                  Text('Galeri', style: theme.textTheme.titleMedium),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    height: 140,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: (product['gallery'] as List).length,
-                      separatorBuilder: (_, _) => const SizedBox(width: 8),
-                      itemBuilder: (_, index) => SizedBox(
-                        width: 140,
-                        child: _ProductImage(
-                          api: widget.api,
-                          image: (product['gallery'] as List)[index]['image'],
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ],
             ),
+          ),
+        ),
+      ),
     );
   }
 }
