@@ -275,7 +275,7 @@ void main() {
 
     await tester.tap(find.text('Cari Outfit'));
     await tester.pumpAndSettle();
-    expect(find.text('Percakapan Anda'), findsOneWidget);
+    expect(find.text('Rekomendasi Outfit'), findsOneWidget);
     expect(api.requestedPaths, contains('outfits/conversations/'));
   });
 

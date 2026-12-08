@@ -64,7 +64,7 @@ Aplikasi mobile menggunakan backend Django dari [Sirkula Web App](https://github
 
 Fitur-fitur tersebut dikembangkan secara bertahap dan dapat mengalami penyesuaian selama proses implementasi.
 
-Aplikasi Flutter saat ini menyediakan halaman untuk ketujuh modul melalui navigation drawer. Marketplace mendukung pencarian dan detail produk; Discovery menampilkan hasil pencarian lokasi dan radius dalam daftar, belum berupa peta interaktif. Wardrobe, transaksi, dan barter menampilkan data pengguna; AI Stylist mendukung percakapan, sedangkan profil mendukung login dan logout. Operasi lain yang tersedia di API belum semuanya tersedia di aplikasi.
+Aplikasi Flutter saat ini menyediakan halaman untuk ketujuh modul melalui navigation drawer. Marketplace mendukung pencarian dan detail produk; Discovery menampilkan hasil pencarian lokasi dan radius dalam daftar, belum berupa peta interaktif. Wardrobe, transaksi, dan barter menampilkan data pengguna; AI Stylist menampilkan pencocokan outfit, status preview, dan riwayat. Profil mendukung login dan logout. Operasi lain yang tersedia di API belum semuanya tersedia di aplikasi.
 
 ## 🛠️ Tech Stack
 
@@ -341,9 +341,10 @@ Prefix: `/api/v1/`, di mana `{id}` adalah ID objek dan `{uuid}` adalah ID percak
 | Wardrobe | `GET`, `POST` | `wardrobe/categories/`, `wardrobe/items/` | Daftar dan tambah kategori atau pakaian |
 | Wardrobe | `GET`, `PUT`, `PATCH`, `DELETE` | `wardrobe/categories/{id}/`, `wardrobe/items/{id}/` | Kelola kategori atau pakaian sendiri |
 | Wardrobe | `GET` | `wardrobe/photos/{id}/` | Mengambil foto privat yang diizinkan |
-| AI Stylist | `GET`, `POST` | `outfits/conversations/` | Daftar dan mulai percakapan |
+| AI Stylist | `GET` | `outfits/conversations/` | Riwayat outfit |
+| AI Stylist | `POST` | `outfits/matches/` | Memulai pencocokan outfit |
 | AI Stylist | `GET` | `outfits/conversations/{uuid}/` | Detail percakapan sendiri |
-| AI Stylist | `POST` | `outfits/conversations/{uuid}/messages/` | Mengirim pesan |
+| AI Stylist | `POST` | `outfits/conversations/{uuid}/match/` | Mencocokkan ulang outfit yang dipilih |
 | AI Stylist | `GET`, `POST` | `outfits/conversations/{uuid}/preview/` | Memeriksa atau meminta preview |
 | AI Stylist | `GET` | `outfits/conversations/{uuid}/preview/image/` | Mengambil gambar preview |
 | Transaksi | `GET`, `DELETE` | `transactions/cart/` | Melihat atau mengosongkan keranjang |
@@ -358,6 +359,8 @@ Prefix: `/api/v1/`, di mana `{id}` adalah ID objek dan `{uuid}` adalah ID percak
 | Ulasan | `GET`, `POST` | `core/reviews/` | Daftar dan buat ulasan |
 | Ulasan | `GET`, `PUT`, `PATCH`, `DELETE` | `core/reviews/{id}/` | Detail dan pengelolaan ulasan |
 | Ulasan | `PUT`, `DELETE` | `core/reviews/{id}/like/` | Menyukai atau membatalkan suka |
+
+Mix and Match di Flutter membutuhkan backend Django yang sudah menyediakan `POST /api/v1/outfits/matches/` dan `POST /api/v1/outfits/conversations/{uuid}/match/`. Kedua rute hanya mencocokkan pakaian. Tombol **Buat preview** mengantrekan gambar secara terpisah. Jika rute pencocokan belum tersedia di PWS, aplikasi menampilkan pesan bahwa pencocokan belum bisa digunakan.
 
 Login menerima `email` dan `password`, lalu mengembalikan `token`. Kirim `Authorization: Token <token>` pada request yang memerlukan autentikasi, gunakan HTTPS di prod dan pastikan token aman. Token DRF tidak memiliki masa kedaluwarsa bawaan dan satu akun menggunakan satu token. Session Django juga didukung dengan CSRF untuk request yang mengubah data.
 
