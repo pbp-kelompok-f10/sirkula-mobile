@@ -2,11 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:sirkula_mobile/core/api_client.dart';
 
 class MarketplacePage extends StatefulWidget {
-  const MarketplacePage({super.key, required this.api, this.initialQuery = ''});
+  const MarketplacePage({super.key, required this.api});
   final ApiClient api;
-
-  /// Kata kunci awal, misalnya dari kolom pencarian atau kategori di Beranda.
-  final String initialQuery;
 
   @override
   State<MarketplacePage> createState() => _MarketplacePageState();
@@ -23,8 +20,6 @@ class _MarketplacePageState extends State<MarketplacePage> {
   @override
   void initState() {
     super.initState();
-    _query = widget.initialQuery.trim();
-    _search.text = _query;
     _load();
   }
 
@@ -144,7 +139,7 @@ class _MarketplacePageState extends State<MarketplacePage> {
                               child: InkWell(
                                 onTap: () => Navigator.of(context).push(
                                   MaterialPageRoute(
-                                    builder: (_) => ProductDetailPage(
+                                    builder: (_) => _ProductDetailPage(
                                       api: widget.api,
                                       id: product['id'],
                                     ),
@@ -248,15 +243,15 @@ class _ProductImage extends StatelessWidget {
   }
 }
 
-class ProductDetailPage extends StatefulWidget {
-  const ProductDetailPage({super.key, required this.api, required this.id});
+class _ProductDetailPage extends StatefulWidget {
+  const _ProductDetailPage({required this.api, required this.id});
   final ApiClient api;
   final dynamic id;
   @override
-  State<ProductDetailPage> createState() => _ProductDetailPageState();
+  State<_ProductDetailPage> createState() => _ProductDetailPageState();
 }
 
-class _ProductDetailPageState extends State<ProductDetailPage> {
+class _ProductDetailPageState extends State<_ProductDetailPage> {
   Map<String, dynamic>? _product;
   Object? _error;
   bool _loading = true;
