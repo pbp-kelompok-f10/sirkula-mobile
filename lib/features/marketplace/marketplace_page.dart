@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:sirkula_mobile/core/api_client.dart';
+import 'package:sirkula_mobile/features/transactions/widgets/add_to_cart_button.dart';
 
 class MarketplacePage extends StatefulWidget {
   const MarketplacePage({super.key, required this.api, this.initialQuery = ''});
@@ -294,6 +295,9 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
     final product = _product;
     return Scaffold(
       appBar: AppBar(title: const Text('Detail produk')),
+      bottomNavigationBar: product == null
+          ? null
+          : AddToCartButton(api: widget.api, product: product),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
