@@ -1,0 +1,494 @@
+import 'package:flutter/material.dart';
+import 'package:sirkula_mobile/core/api_client.dart';
+
+class OfferDetailPage extends StatefulWidget {
+  const OfferDetailPage({
+    super.key,
+    required this.api,
+    required this.offerId,
+  });
+
+  final ApiClient api;
+  final dynamic offerId;
+
+  @override
+  State<OfferDetailPage> createState() => _OfferDetailPageState();
+}
+
+class _OfferDetailPageState extends State<OfferDetailPage> {
+  dynamic _offer;
+  dynamic _offeredProduct;
+  dynamic _requestedProduct;
+  bool _loading = true;
+  bool _acting = false;
+  Object? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadDetail();
+  }
+
+  Future<void> _loadDetail() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final data = await widget.api.get('bartering/offers/${widget.offerId}/');
+      final offer = Map<String, dynamic>.from(data as Map);
+
+      dynamic offered;
+      dynamic requested;
+      try {
+        final p1 = await widget.api.get(
+          'marketplace/products/${offer['offered_product']}/',
+        );
+        offered = Map<String, dynamic>.from(p1 as Map);
+      } catch (_) {}
+      try {
+        final p2 = await widget.api.get(
+          'marketplace/products/${offer['requested_product']}/',
+        );
+        requested = Map<String, dynamic>.from(p2 as Map);
+      } catch (_) {}
+
+      if (!mounted) return;
+      setState(() {
+        _offer = offer;
+        _offeredProduct = offered;
+        _requestedProduct = requested;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e;
+        _loading = false;
+      });
+    }
+  }
+
+  Future<void> _performAction(
+    String action, {
+    Map<String, dynamic>? payload,
+  }) async {
+    setState(() => _acting = true);
+    try {
+      await widget.api.post(
+        'bartering/offers/${widget.offerId}/$action/',
+        payload ?? const <String, dynamic>{},
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Aksi "$action" berhasil diproses.')),
+      );
+      await _loadDetail();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal memproses aksi: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _acting = false);
+    }
+  }
+
+  Future<void> _showShippingDialog() async {
+    final trackingController = TextEditingController();
+    final submitted = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Input Nomor Resi Pengiriman'),
+        content: TextField(
+          controller: trackingController,
+          decoration: const InputDecoration(
+            labelText: 'Nomor Resi',
+            hintText: 'Contoh: JP1234567890',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF1A3C2B),
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () =>
+                Navigator.pop(ctx, trackingController.text.trim()),
+            child: const Text('Kirim Resi'),
+          ),
+        ],
+      ),
+    );
+    trackingController.dispose();
+    if (submitted != null && submitted.isNotEmpty) {
+      await _performAction(
+        'shipping',
+        payload: {'tracking_number': submitted},
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final offer = _offer as Map<String, dynamic>?;
+    final status = '${offer?['status'] ?? ''}';
+
+    return Scaffold(
+      backgroundColor: const Color(0xFFF9FAF9),
+      appBar: AppBar(
+        backgroundColor: const Color(0xFF1A3C2B),
+        foregroundColor: Colors.white,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Penawaran Barter #${widget.offerId}',
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            ),
+            if (offer != null)
+              Text(
+                _statusLabel(status),
+                style: const TextStyle(fontSize: 12, color: Colors.white70),
+              ),
+          ],
+        ),
+      ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Gagal memuat detail penawaran:\n$_error',
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 12),
+                    FilledButton.tonal(
+                      onPressed: _loadDetail,
+                      child: const Text('Coba lagi'),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          : Column(
+              children: [
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.all(16),
+                    children: [
+                      // Bubble Produk Target (sesuai Chat.png)
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: _ProductBubbleCard(
+                          api: widget.api,
+                          label: 'Barang Target Barter',
+                          product: _requestedProduct as Map<String, dynamic>?,
+                          fallbackId: offer?['requested_product'],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+
+                      // Bubble Pesan Penawaran
+                      if ((offer?['message'] as String? ?? '').isNotEmpty) ...[
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: Container(
+                            constraints: const BoxConstraints(maxWidth: 290),
+                            padding: const EdgeInsets.all(14),
+                            decoration: const BoxDecoration(
+                              color: Color(0xFF1A3C2B),
+                              borderRadius: BorderRadius.only(
+                                topLeft: Radius.circular(16),
+                                topRight: Radius.circular(16),
+                                bottomLeft: Radius.circular(16),
+                              ),
+                            ),
+                            child: Text(
+                              '${offer?['message']}',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 13.5,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                      ],
+
+                      // Bubble Produk yang Ditawarkan (sesuai Chat.png)
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: _ProductBubbleCard(
+                          api: widget.api,
+                          label: 'Barang yang Ditawarkan',
+                          product: _offeredProduct as Map<String, dynamic>?,
+                          fallbackId: offer?['offered_product'],
+                          showSpecs: true,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+
+                      // Info Nomor Resi Pengiriman
+                      if ((offer?['proposer_tracking_number'] as String? ?? '')
+                              .isNotEmpty ||
+                          (offer?['recipient_tracking_number'] as String? ?? '')
+                              .isNotEmpty)
+                        Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: const Color(0xFFD5E0D8)),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Informasi Pengiriman',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  color: Color(0xFF1A3C2B),
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              if ((offer?['proposer_tracking_number']
+                                          as String? ??
+                                      '')
+                                  .isNotEmpty)
+                                Text(
+                                  'Resi Pengaju: ${offer?['proposer_tracking_number']}',
+                                ),
+                              if ((offer?['recipient_tracking_number']
+                                          as String? ??
+                                      '')
+                                  .isNotEmpty)
+                                Text(
+                                  'Resi Penerima: ${offer?['recipient_tracking_number']}',
+                                ),
+                            ],
+                          ),
+                        ),
+
+                      // Info Persetujuan Barter
+                      if (status == 'ACCEPTED') ...[
+                        const SizedBox(height: 20),
+                        const Text(
+                          'Pemilik produk menyetujui permintaan barter.\nSilakan lanjut mengisi surat persetujuan & konfirmasi pengiriman.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 13.5,
+                            color: Color(0xFF1A3C2B),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+
+                // Panel Aksi Status (POST bartering/offers/{id}/{action}/)
+                if (_acting)
+                  const Padding(
+                    padding: EdgeInsets.all(16),
+                    child: CircularProgressIndicator(),
+                  )
+                else
+                  _buildActionBar(status),
+              ],
+            ),
+    );
+  }
+
+  Widget _buildActionBar(String status) {
+    final List<Widget> buttons = [];
+
+    if (status == 'PENDING') {
+      buttons.addAll([
+        Expanded(
+          child: OutlinedButton(
+            onPressed: () => _performAction('reject'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Colors.red.shade700,
+              side: BorderSide(color: Colors.red.shade700),
+              padding: const EdgeInsets.symmetric(vertical: 12),
+            ),
+            child: const Text('Tolak'),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: OutlinedButton(
+            onPressed: () => _performAction('cancel'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: const Color(0xFF5A655E),
+              padding: const EdgeInsets.symmetric(vertical: 12),
+            ),
+            child: const Text('Batalkan'),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: ElevatedButton(
+            onPressed: () => _performAction('accept'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF1A3C2B),
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(vertical: 12),
+            ),
+            child: const Text('Terima'),
+          ),
+        ),
+      ]);
+    } else if (status == 'ACCEPTED') {
+      buttons.add(
+        Expanded(
+          child: ElevatedButton.icon(
+            onPressed: _showShippingDialog,
+            icon: const Icon(Icons.local_shipping_outlined),
+            label: const Text('Konfirmasi Pengiriman (Input Resi)'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF1A3C2B),
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(vertical: 14),
+            ),
+          ),
+        ),
+      );
+    } else if (status == 'SHIPPING') {
+      buttons.add(
+        Expanded(
+          child: ElevatedButton.icon(
+            onPressed: () => _performAction('received'),
+            icon: const Icon(Icons.check_circle_outline),
+            label: const Text('Konfirmasi Barang Diterima'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF1A3C2B),
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(vertical: 14),
+            ),
+          ),
+        ),
+      );
+    }
+
+    if (buttons.isEmpty) return const SizedBox.shrink();
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(top: BorderSide(color: Color(0xFFE3EAE5))),
+      ),
+      child: Row(children: buttons),
+    );
+  }
+}
+
+class _ProductBubbleCard extends StatelessWidget {
+  const _ProductBubbleCard({
+    required this.api,
+    required this.label,
+    required this.product,
+    required this.fallbackId,
+    this.showSpecs = false,
+  });
+
+  final ApiClient api;
+  final String label;
+  final Map<String, dynamic>? product;
+  final dynamic fallbackId;
+  final bool showSpecs;
+
+  @override
+  Widget build(BuildContext context) {
+    final name = product?['name'] ?? 'Produk #$fallbackId';
+    final image = product?['image']?.toString() ?? '';
+    final imageUrl = image.isNotEmpty
+        ? Uri.parse(api.baseUrl).resolve(image).toString()
+        : '';
+
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 290),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1A3C2B),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(color: Colors.white70, fontSize: 11),
+          ),
+          const SizedBox(height: 6),
+          if (imageUrl.isNotEmpty) ...[
+            ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: Image.network(
+                imageUrl,
+                height: 150,
+                width: double.infinity,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => const SizedBox.shrink(),
+              ),
+            ),
+            const SizedBox(height: 10),
+          ],
+          Text(
+            '$name',
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.bold,
+              fontSize: 15,
+            ),
+          ),
+          if (showSpecs && product != null) ...[
+            const SizedBox(height: 6),
+            if ((product!['brand'] ?? '').toString().isNotEmpty)
+              Text(
+                'Brand: ${product!['brand']}',
+                style: const TextStyle(color: Colors.white, fontSize: 12.5),
+              ),
+            if ((product!['size'] ?? '').toString().isNotEmpty)
+              Text(
+                'Ukuran: ${product!['size']}',
+                style: const TextStyle(color: Colors.white, fontSize: 12.5),
+              ),
+            if ((product!['barter_reason'] ?? '').toString().isNotEmpty)
+              Text(
+                'Alasan Barter: ${product!['barter_reason']}',
+                style: const TextStyle(color: Colors.white, fontSize: 12.5),
+              ),
+            if ((product!['usage_duration'] ?? '').toString().isNotEmpty)
+              Text(
+                'Durasi Pemakaian: ${product!['usage_duration']}',
+                style: const TextStyle(color: Colors.white, fontSize: 12.5),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+String _statusLabel(String value) => switch (value) {
+  'PENDING' => 'Menunggu keputusan',
+  'ACCEPTED' => 'Diterima',
+  'SHIPPING' => 'Dalam pengiriman',
+  'COMPLETED' => 'Selesai',
+  'REJECTED' => 'Ditolak',
+  'CANCELLED' => 'Dibatalkan',
+  _ => value,
+};
