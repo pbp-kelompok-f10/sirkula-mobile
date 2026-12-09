@@ -9,6 +9,7 @@ import 'features/discovery/discovery_page.dart';
 import 'features/home/home_page.dart';
 import 'features/marketplace/marketplace_page.dart';
 import 'features/profile/profile_page.dart';
+import 'features/transactions/cart_page.dart';
 import 'features/transactions/transactions_page.dart';
 import 'features/wardrobe/wardrobe_page.dart';
 import 'features/profile/welcome_page.dart';
@@ -111,10 +112,10 @@ class _AppShellState extends State<AppShell> {
         _push('Marketplace', MarketplacePage(api: widget.api));
       case HomeDestination.discovery:
         _push('Discovery Map', DiscoveryPage(api: widget.api));
-      // Keranjang belum punya halaman sendiri; sementara ke tab Thrift
-      // (halaman Transaksi).
+      // Keranjang punya header sendiri (dengan tombol "Kelola").
       case HomeDestination.cart:
-        setState(() => _selected = 3);
+        Navigator.of(context)
+            .push(MaterialPageRoute(builder: (_) => CartPage(api: widget.api)));
       case HomeDestination.wardrobe:
         setState(() => _selected = 1);
     }

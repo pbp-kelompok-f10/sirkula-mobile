@@ -1,4 +1,3 @@
-
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -25,6 +24,12 @@ class ApiClient extends ChangeNotifier {
   final FlutterSecureStorage _storage;
   String? _token;
 
+  /// Cookie session Django. Keranjang di backend disimpan di session, jadi
+  /// cookie ini harus dikirim ulang agar isi keranjang tidak hilang di
+  /// setiap request. Di web, cookie sudah diurus browser.
+  String? _sessionId;
+  static const _sessionKey = 'session_id';
+
   static const _configuredBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
     defaultValue: 'http://127.0.0.1:8000',
@@ -36,6 +41,7 @@ class ApiClient extends ChangeNotifier {
 
   Future<void> restoreSession() async {
     _token = await _storage.read(key: 'auth_token');
+    _sessionId = await _storage.read(key: _sessionKey);
     notifyListeners();
   }
 
@@ -58,11 +64,7 @@ class ApiClient extends ChangeNotifier {
         'PATCH',
         'accounts/profile/',
         files: [
-          http.MultipartFile.fromBytes(
-            'avatar',
-            bytes,
-            filename: filename,
-          ),
+          http.MultipartFile.fromBytes('avatar', bytes, filename: filename),
         ],
       );
     } on ApiException {
@@ -109,6 +111,30 @@ class ApiClient extends ChangeNotifier {
     return _decodeResponse(response);
   }
 
+  Future<void> _rememberSession(http.Response response) async {
+    final cookies = response.headers['set-cookie'];
+    final match = cookies == null
+        ? null
+        : RegExp(r'sessionid=([^;]*)').firstMatch(cookies);
+    if (match == null) return;
+    final value = match.group(1)!;
+    if (value == _sessionId) return;
+    _sessionId = value.isEmpty ? null : value;
+    await _saveSession();
+  }
+
+  Future<void> _saveSession() async {
+    try {
+      if (_sessionId == null) {
+        await _storage.delete(key: _sessionKey);
+      } else {
+        await _storage.write(key: _sessionKey, value: _sessionId);
+      }
+    } catch (_) {
+      // Penyimpanan gagal hanya membuat keranjang hilang saat app ditutup.
+    }
+  }
+
   Future<dynamic> _request(
     String method,
     String path, [
@@ -120,6 +146,7 @@ class ApiClient extends ChangeNotifier {
       'Accept': 'application/json',
       if (data != null) 'Content-Type': 'application/json',
       if (_token != null) 'Authorization': 'Token $_token',
+      if (_sessionId != null && !kIsWeb) 'Cookie': 'sessionid=$_sessionId',
     };
 
     late final http.Response response;
@@ -131,17 +158,9 @@ class ApiClient extends ChangeNotifier {
         case 'GET':
           pending = _client.get(uri, headers: headers);
         case 'POST':
-          pending = _client.post(
-            uri,
-            headers: headers,
-            body: jsonEncode(data),
-          );
+          pending = _client.post(uri, headers: headers, body: jsonEncode(data));
         case 'PUT':
-          pending = _client.put(
-            uri,
-            headers: headers,
-            body: jsonEncode(data),
-          );
+          pending = _client.put(uri, headers: headers, body: jsonEncode(data));
         case 'PATCH':
           pending = _client.patch(
             uri,
@@ -162,6 +181,7 @@ class ApiClient extends ChangeNotifier {
         'Tidak dapat terhubung ke server. Periksa koneksi dan alamat API.',
       );
     }
+    await _rememberSession(response);
 
     if (method == 'POST' &&
         path == 'accounts/login/' &&
@@ -237,6 +257,9 @@ class ApiClient extends ChangeNotifier {
 
     await _storage.write(key: 'auth_token', value: token);
     _token = token;
+    // Keranjang milik pengguna sebelumnya tidak boleh terbawa.
+    _sessionId = null;
+    await _saveSession();
     notifyListeners();
   }
 
@@ -244,6 +267,8 @@ class ApiClient extends ChangeNotifier {
     await post('accounts/logout/', {});
     await _storage.delete(key: 'auth_token');
     _token = null;
+    _sessionId = null;
+    await _saveSession();
     notifyListeners();
   }
 
