@@ -258,12 +258,17 @@ class _CategoryFilters extends StatelessWidget {
     required this.selected,
     required this.onSelect,
     this.onAdd,
+    this.onManage,
   });
 
   final List<WardrobeCategory> categories;
   final int? selected;
   final ValueChanged<int?> onSelect;
   final VoidCallback? onAdd;
+
+  /// Ubah nama atau hapus kategori; dibuka lewat tekan lama pada chip atau
+  /// tombol "Kelola kategori" saat sebuah kategori dipilih.
+  final ValueChanged<WardrobeCategory>? onManage;
 
   @override
   Widget build(BuildContext context) => Row(
@@ -276,12 +281,36 @@ class _CategoryFilters extends StatelessWidget {
               _chip(context, null, 'Semua'),
               for (final category in categories) ...[
                 const SizedBox(width: 6),
-                _chip(context, category.id, category.name),
+                _chip(
+                  context,
+                  category.id,
+                  category.name,
+                  onLongPress: onManage == null
+                      ? null
+                      : () => onManage!(category),
+                ),
               ],
             ],
           ),
         ),
       ),
+      if (onManage != null)
+        for (final category in categories)
+          if (category.id == selected) ...[
+            const SizedBox(width: 8),
+            IconButton(
+              tooltip: 'Kelola kategori',
+              onPressed: () => onManage!(category),
+              style: IconButton.styleFrom(
+                backgroundColor: const Color(0xffe8eaeb),
+                foregroundColor: _green,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+              icon: const Icon(Icons.edit_outlined, size: 19),
+            ),
+          ],
       const SizedBox(width: 8),
       IconButton(
         tooltip: 'Tambah kategori',
@@ -296,12 +325,18 @@ class _CategoryFilters extends StatelessWidget {
     ],
   );
 
-  Widget _chip(BuildContext context, int? id, String label) {
+  Widget _chip(
+    BuildContext context,
+    int? id,
+    String label, {
+    VoidCallback? onLongPress,
+  }) {
     final active = selected == id;
     return Semantics(
       selected: active,
       child: OutlinedButton(
         onPressed: () => onSelect(id),
+        onLongPress: onLongPress,
         style: OutlinedButton.styleFrom(
           minimumSize: const Size(0, 36),
           padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -406,16 +441,19 @@ class _CollectionNotice extends StatelessWidget {
 }
 
 class _AddCategorySheet extends StatefulWidget {
-  const _AddCategorySheet({required this.api});
+  const _AddCategorySheet({required this.api, this.existing});
 
   final ApiClient api;
+
+  /// Diisi untuk mengubah nama kategori yang sudah ada.
+  final WardrobeCategory? existing;
 
   @override
   State<_AddCategorySheet> createState() => _AddCategorySheetState();
 }
 
 class _AddCategorySheetState extends State<_AddCategorySheet> {
-  final _name = TextEditingController();
+  late final _name = TextEditingController(text: widget.existing?.name);
   late final int _revision = widget.api.sessionRevision;
   bool _saving = false;
   String? _error;
@@ -432,7 +470,14 @@ class _AddCategorySheetState extends State<_AddCategorySheet> {
       _error = null;
     });
     try {
-      await widget.api.post('wardrobe/categories/', {'name': name});
+      final existing = widget.existing;
+      if (existing == null) {
+        await widget.api.post('wardrobe/categories/', {'name': name});
+      } else {
+        await widget.api.patch('wardrobe/categories/${existing.id}/', {
+          'name': name,
+        });
+      }
       if (mounted && ModalRoute.of(context)?.isCurrent == true) {
         Navigator.of(context).pop(true);
       }
@@ -471,8 +516,8 @@ class _AddCategorySheetState extends State<_AddCategorySheet> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
-                'Tambah kategori',
+              Text(
+                widget.existing == null ? 'Tambah kategori' : 'Ubah kategori',
                 style: TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.w700,
