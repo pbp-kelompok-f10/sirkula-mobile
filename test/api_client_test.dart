@@ -53,6 +53,40 @@ void main() {
       expect(paths, ['/api/v1/accounts/login/', '/api/v1/accounts/profile/']);
     },
   );
+
+  test(
+    'loginWithGoogle posts token to oauth endpoint and stores session token',
+    () async {
+      FlutterSecureStorage.setMockInitialValues({});
+      final paths = <String>[];
+      final client = ApiClient(
+        baseUrl: 'https://api.example.test',
+        client: MockClient((request) async {
+          paths.add(request.url.path);
+          if (request.url.path.endsWith('/accounts/oauth/google/')) {
+            expect(jsonDecode(request.body), {'id_token': 'google-id-token'});
+            return http.Response(
+              '{"token":"oauth-token","created":true}',
+              201,
+            );
+          }
+          expect(request.headers['Authorization'], 'Token oauth-token');
+          return http.Response('{"display_name":"Budi"}', 200);
+        }),
+      );
+      addTearDown(client.dispose);
+
+      final created = await client.loginWithGoogle(idToken: 'google-id-token');
+      expect(created, isTrue);
+      expect(client.isAuthenticated, isTrue);
+      final profile = await client.get('accounts/profile/') as Map;
+      expect(profile['display_name'], 'Budi');
+      expect(paths, [
+        '/api/v1/accounts/oauth/google/',
+        '/api/v1/accounts/profile/',
+      ]);
+    },
+  );
   test(
     'requests private photos only from the API with token and blocks redirects',
     () async {

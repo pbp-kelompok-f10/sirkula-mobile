@@ -1,11 +1,17 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import '../../core/api_client.dart';
+import '../../core/google_oauth_service.dart';
+import '../../core/google_oauth_web_button.dart';
 import 'auth_widgets.dart';
 import 'register_page.dart';
 
 class LoginPage extends StatefulWidget {
-  const LoginPage({super.key, required this.api});
+  const LoginPage({super.key, required this.api, this.googleAuth});
   final ApiClient api;
+  final GoogleOAuthService? googleAuth;
 
   @override
   State<LoginPage> createState() => _LoginPageState();
@@ -15,13 +21,36 @@ class _LoginPageState extends State<LoginPage> {
   final _formKey = GlobalKey<FormState>();
   final _email = TextEditingController();
   final _password = TextEditingController();
+  late final GoogleOAuthService _googleAuth =
+      widget.googleAuth ?? GoogleOAuthService();
+  StreamSubscription<GoogleOAuthTokens>? _webAuthSub;
   bool _remember = false;
   bool _hidePassword = true;
   bool _busy = false;
+  bool _googleBusy = false;
   String? _error;
+
+  bool get _anyBusy => _busy || _googleBusy;
+
+  @override
+  void initState() {
+    super.initState();
+    if (kIsWeb) {
+      _googleAuth.ensureInitialized();
+      _webAuthSub = _googleAuth.onWebSignIn.listen(
+        _completeGoogleAuth,
+        onError: (_) {
+          if (mounted) {
+            setState(() => _error = 'Login dengan Google gagal. Silakan coba lagi.');
+          }
+        },
+      );
+    }
+  }
 
   @override
   void dispose() {
+    _webAuthSub?.cancel();
     _email.dispose();
     _password.dispose();
     super.dispose();
@@ -41,6 +70,63 @@ class _LoginPageState extends State<LoginPage> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Future<void> _completeGoogleAuth(GoogleOAuthTokens tokens) async {
+    if (_anyBusy) return;
+    setState(() { _googleBusy = true; _error = null; });
+    try {
+      await widget.api.loginWithGoogle(
+        idToken: tokens.idToken,
+        accessToken: tokens.accessToken,
+      );
+      if (!mounted) return;
+      Navigator.of(context).popUntil((route) => route.isFirst);
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'Login dengan Google gagal. Silakan coba lagi.');
+      }
+    } finally {
+      if (mounted) setState(() => _googleBusy = false);
+    }
+  }
+
+  Future<void> _loginWithGoogle() async {
+    setState(() { _googleBusy = true; _error = null; });
+    try {
+      final tokens = await _googleAuth.signIn();
+      if (tokens == null) return;
+      await widget.api.loginWithGoogle(
+        idToken: tokens.idToken,
+        accessToken: tokens.accessToken,
+      );
+      if (!mounted) return;
+      Navigator.of(context).popUntil((route) => route.isFirst);
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'Login dengan Google gagal. Silakan coba lagi.');
+      }
+    } finally {
+      if (mounted) setState(() => _googleBusy = false);
+    }
+  }
+
+  Widget _buildGoogleButton() {
+    if (kIsWeb && !_googleBusy) {
+      final webButton = buildGoogleWebButton(isRegister: false);
+      if (webButton != null) {
+        return Center(child: SizedBox(height: 44, child: webButton));
+      }
+    }
+    return googleAuthButton(
+      label: 'Lanjutkan dengan Google',
+      busy: _googleBusy,
+      onPressed: _anyBusy ? null : _loginWithGoogle,
+    );
   }
 
   @override
@@ -127,8 +213,14 @@ class _LoginPageState extends State<LoginPage> {
         AuthItem(
           706.2,
           40,
-          primaryAuthButton(label: 'Login', busy: _busy, onPressed: _busy ? null : _login),
+          primaryAuthButton(
+            label: 'Login',
+            busy: _busy,
+            onPressed: _anyBusy ? null : _login,
+          ),
         ),
+        AuthItem(758.2, 20, authOrDivider()),
+        AuthItem(790.2, 44, _buildGoogleButton()),
       ]),
     );
   }

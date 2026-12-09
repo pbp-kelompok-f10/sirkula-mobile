@@ -494,6 +494,131 @@ Widget outlineAuthButton({required String label, required VoidCallback onPressed
   );
 }
 
+/// Pemisah horizontal "atau" di antara tombol email/password dan tombol OAuth.
+Widget authOrDivider({String label = 'atau'}) {
+  return SizedBox(
+    height: 20,
+    child: Row(
+      children: [
+        const Expanded(child: Divider(color: Color(0xffd5d8de), thickness: 1)),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Text(label, style: authStyle(size: 12, color: sirkulaMuted)),
+        ),
+        const Expanded(child: Divider(color: Color(0xffd5d8de), thickness: 1)),
+      ],
+    ),
+  );
+}
+
+/// Tombol OAuth Google yang serasi dengan tinggi & radius tombol auth Sirkula.
+Widget googleAuthButton({
+  required String label,
+  required VoidCallback? onPressed,
+  bool busy = false,
+}) {
+  const shape = RoundedRectangleBorder(
+    borderRadius: BorderRadius.all(Radius.circular(12)),
+    side: BorderSide(color: Color(0xffd5d8de), width: 1),
+  );
+  final enabled = onPressed != null;
+  return Opacity(
+    opacity: enabled ? 1 : .65,
+    child: SizedBox(
+      width: double.infinity,
+      height: 40,
+      child: Material(
+        color: Colors.white,
+        shape: shape,
+        child: InkWell(
+          customBorder: shape,
+          onTap: onPressed,
+          child: Center(
+            child: busy
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: sirkulaGreen,
+                    ),
+                  )
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CustomPaint(painter: _GoogleLogoPainter()),
+                      ),
+                      const SizedBox(width: 10),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 1.5),
+                        child: Text(
+                          label,
+                          style: authStyle(
+                            size: 14,
+                            weight: FontWeight.w500,
+                            color: sirkulaInk,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _GoogleLogoPainter extends CustomPainter {
+  const _GoogleLogoPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.width;
+    final stroke = s * 0.19;
+    final rect = Rect.fromCircle(
+      center: Offset(s / 2, s / 2),
+      radius: (s - stroke) / 2,
+    );
+
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..strokeCap = StrokeCap.butt;
+
+    // Merah (atas)
+    paint.color = const Color(0xffea4335);
+    canvas.drawArc(rect, -math.pi * 0.78, math.pi * 0.56, false, paint);
+
+    // Kuning (kiri)
+    paint.color = const Color(0xfffbbc05);
+    canvas.drawArc(rect, math.pi * 0.78, math.pi * 0.44, false, paint);
+
+    // Hijau (bawah)
+    paint.color = const Color(0xff34a853);
+    canvas.drawArc(rect, math.pi * 0.16, math.pi * 0.62, false, paint);
+
+    // Biru (kanan)
+    paint.color = const Color(0xff4285f4);
+    canvas.drawArc(rect, -math.pi * 0.06, math.pi * 0.25, false, paint);
+
+    // Garis horizontal huruf G
+    final barPaint = Paint()
+      ..color = const Color(0xff4285f4)
+      ..style = PaintingStyle.fill;
+    canvas.drawRect(
+      Rect.fromLTWH(s * 0.50, s * 0.50 - stroke / 2, s * 0.48, stroke),
+      barPaint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
 // ---------------------------------------------------------------------------
 // Small pieces
 

@@ -619,6 +619,38 @@ class ApiClient extends ChangeNotifier {
     _setToken(token);
   }
 
+  /// Login atau register otomatis menggunakan token Google OAuth.
+  /// Mengembalikan `true` jika akun baru saja dibuat, `false` jika akun lama.
+  Future<bool> loginWithGoogle({
+    String? idToken,
+    String? accessToken,
+    String location = '',
+  }) async {
+    final payload = <String, dynamic>{
+      if (idToken != null && idToken.isNotEmpty) 'id_token': idToken,
+      if (accessToken != null && accessToken.isNotEmpty)
+        'access_token': accessToken,
+      if (location.trim().isNotEmpty) 'location': location.trim(),
+    };
+    if (payload.isEmpty) {
+      throw const ApiException('Token Google tidak tersedia.');
+    }
+
+    final result = await post('accounts/oauth/google/', payload);
+    final token = result is Map ? result['token'] : null;
+
+    if (token is! String || token.isEmpty) {
+      throw const ApiException('Respons login Google tidak memiliki token.');
+    }
+
+    await _storage.write(key: 'auth_token', value: token);
+    _sessionId = null;
+    await _saveSession();
+    _setToken(token);
+
+    return result is Map && result['created'] == true;
+  }
+
   Future<void> logout() async {
     await post('accounts/logout/', {});
     await _storage.delete(key: 'auth_token');
