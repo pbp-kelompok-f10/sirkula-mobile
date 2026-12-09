@@ -18,6 +18,8 @@ dependencies:
   flutter_map: ^8.4.0
   latlong2: ^0.10.1
   image_picker: ^1.2.4
+  google_sign_in: ^6.2.2
+  google_sign_in_web: ^0.12.4
 
 dev_dependencies:
   flutter_test:

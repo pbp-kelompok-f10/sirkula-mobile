@@ -1,22 +1,49 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sirkula_mobile/core/api_client.dart';
+import 'package:sirkula_mobile/core/google_oauth_service.dart';
 import 'package:sirkula_mobile/features/profile/auth_widgets.dart';
 import 'package:sirkula_mobile/features/profile/login_page.dart';
 import 'package:sirkula_mobile/features/profile/register_address_page.dart';
 import 'package:sirkula_mobile/features/profile/register_page.dart';
 import 'package:sirkula_mobile/features/profile/welcome_page.dart';
 
+class FakeGoogleOAuthService extends GoogleOAuthService {
+  GoogleOAuthTokens? nextTokens;
+  ApiException? nextError;
+  int signInCalls = 0;
+
+  @override
+  Future<GoogleOAuthTokens?> signIn() async {
+    signInCalls++;
+    if (nextError != null) throw nextError!;
+    return nextTokens;
+  }
+}
+
 class FakeAuthApi extends ApiClient {
   ApiException? loginError;
+  ApiException? googleLoginError;
   ApiException? registerError;
   final loginCalls = <(String, String)>[];
+  final googleLoginCalls = <(String?, String?)>[];
   final registerCalls = <Map<String, String>>[];
 
   @override
   Future<void> login(String email, String password) async {
     loginCalls.add((email, password));
     if (loginError != null) throw loginError!;
+  }
+
+  @override
+  Future<bool> loginWithGoogle({
+    String? idToken,
+    String? accessToken,
+    String location = '',
+  }) async {
+    googleLoginCalls.add((idToken, accessToken));
+    if (googleLoginError != null) throw googleLoginError!;
+    return false;
   }
 
   @override
@@ -132,6 +159,39 @@ void main() {
       await _tapText(tester, 'Register.');
       expect(find.byType(RegisterPage), findsOneWidget);
     });
+
+    testWidgets('logs in with Google OAuth and ignores cancellation', (
+      tester,
+    ) async {
+      final google = FakeGoogleOAuthService();
+      await _pump(tester, LoginPage(api: api, googleAuth: google));
+
+      // User cancels Google Sign-In dialog.
+      await _tapText(tester, 'Lanjutkan dengan Google');
+      expect(google.signInCalls, 1);
+      expect(api.googleLoginCalls, isEmpty);
+
+      // User completes Google Sign-In.
+      google.nextTokens = const GoogleOAuthTokens(idToken: 'id-tok-123');
+      await _tapText(tester, 'Lanjutkan dengan Google');
+      expect(google.signInCalls, 2);
+      expect(api.googleLoginCalls, [('id-tok-123', null)]);
+    });
+
+    testWidgets('shows API error when Google OAuth login is rejected', (
+      tester,
+    ) async {
+      final google = FakeGoogleOAuthService()
+        ..nextTokens = const GoogleOAuthTokens(idToken: 'bad-tok');
+      api.googleLoginError = const ApiException(
+        'Token Google tidak valid.',
+        statusCode: 400,
+      );
+      await _pump(tester, LoginPage(api: api, googleAuth: google));
+
+      await _tapText(tester, 'Lanjutkan dengan Google');
+      expect(find.text('Token Google tidak valid.'), findsOneWidget);
+    });
   });
 
   group('RegisterPage', () {
@@ -166,6 +226,18 @@ void main() {
       await _tapText(tester, 'Next');
 
       expect(find.byType(RegisterAddressPage), findsOneWidget);
+    });
+
+    testWidgets('registers with Google OAuth directly from register page', (
+      tester,
+    ) async {
+      final google = FakeGoogleOAuthService()
+        ..nextTokens = const GoogleOAuthTokens(idToken: 'reg-id-tok');
+      await _pump(tester, RegisterPage(api: api, googleAuth: google));
+
+      await _tapText(tester, 'Daftar dengan Google');
+      expect(google.signInCalls, 1);
+      expect(api.googleLoginCalls, [('reg-id-tok', null)]);
     });
   });
 
