@@ -9,9 +9,12 @@ import 'package:sirkula_mobile/features/marketplace/product_detail_page.dart';
 import 'package:sirkula_mobile/features/marketplace/seller_products_page.dart';
 
 class MarketplacePage extends StatefulWidget {
-  const MarketplacePage({super.key, required this.api});
+  const MarketplacePage({super.key, required this.api, this.initialQuery = ''});
 
   final ApiClient api;
+
+  /// Kata kunci awal, misalnya dari kolom pencarian atau kategori di Beranda.
+  final String initialQuery;
 
   @override
   State<MarketplacePage> createState() => _MarketplacePageState();
@@ -30,6 +33,9 @@ class _MarketplacePageState extends State<MarketplacePage> {
   void initState() {
     super.initState();
     _repository = MarketplaceRepository(widget.api);
+    final query = widget.initialQuery.trim();
+    _filter = MarketplaceFilter(query: query);
+    _searchController.text = query;
     _load();
   }
 
