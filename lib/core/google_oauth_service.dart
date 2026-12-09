@@ -24,10 +24,9 @@ class GoogleOAuthService {
   GoogleOAuthService({
     String? serverClientId,
     String? webClientId,
-    GoogleSignIn? googleSignIn,
+    this._googleSignIn,
   }) : _serverClientId = serverClientId ?? _configuredServerClientId,
-       _webClientId = webClientId ?? _configuredWebClientId,
-       _googleSignIn = googleSignIn;
+       _webClientId = webClientId ?? _configuredWebClientId;
 
   static const _configuredServerClientId = String.fromEnvironment(
     'GOOGLE_SERVER_CLIENT_ID',
