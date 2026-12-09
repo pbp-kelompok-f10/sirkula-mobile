@@ -240,6 +240,8 @@ class _StylistPageState extends State<StylistPage> {
       setState(() {
         _error = error is ApiException && error.statusCode == 404
             ? 'Pencocokan tidak tersedia. Server perlu mendukung pencocokan tanpa generate otomatis.'
+            : error is ApiException && error.statusCode == 400
+            ? _wardrobeHint(error.message)
             : _message(error, 'Pencocokan tidak dapat diselesaikan.');
       });
     } finally {
@@ -247,6 +249,16 @@ class _StylistPageState extends State<StylistPage> {
         setState(() => _working = false);
       }
     }
+  }
+
+  /// Backend butuh minimal satu atasan dan satu celana aktif berfoto.
+  String _wardrobeHint(String message) {
+    final missing = [
+      if (_covers.$1 == null) '1 atasan (Kaos, Kemeja, atau Outer)',
+      if (_covers.$2 == null) '1 Celana',
+    ];
+    if (missing.isEmpty) return message;
+    return '$message Tambahkan ${missing.join(' dan ')} berfoto di Lemari.';
   }
 
   String _uuid() {

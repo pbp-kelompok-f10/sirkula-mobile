@@ -77,7 +77,8 @@ class FakeTransactionsApi extends ApiClient {
     if (path.endsWith('/cancel/')) offers.clear();
     if (path == 'transactions/checkout/') {
       cart.clear();
-      return order;
+      // Backend melunasi pesanan saat checkout.
+      return {...order, 'payment_status': 'PAID', 'payment_qr_url': ''};
     }
     if (path.endsWith('/status/')) {
       order = {...order, 'status': data['status']};
@@ -221,7 +222,13 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(api.calls, contains('POST transactions/checkout/'));
-    expect(find.text('Scan QRIS untuk membayar'), findsOneWidget);
+    expect(find.text('Pembayaran berhasil!'), findsOneWidget);
+    expect(find.text('Status: Lunas'), findsOneWidget);
+    // Pesanan yang sudah lunas tidak perlu dicek ulang.
+    expect(
+      api.calls,
+      isNot(contains('POST transactions/orders/7/payment-status/')),
+    );
     expect(find.text('ORD-ABC'), findsOneWidget);
   });
 

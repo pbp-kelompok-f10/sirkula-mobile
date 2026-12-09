@@ -7,10 +7,13 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
 class ApiException implements Exception {
-  const ApiException(this.message, {this.statusCode});
+  const ApiException(this.message, {this.statusCode, this.code});
 
   final String message;
   final int? statusCode;
+
+  /// Kode error dari backend, misalnya `preview_disabled` atau `busy`.
+  final String? code;
 
   @override
   String toString() => message;
@@ -452,8 +455,8 @@ class ApiClient extends ChangeNotifier {
     final match = cookies == null
         ? null
         : RegExp(r'sessionid=([^;]*)').firstMatch(cookies);
-    if (match == null) return;
-    final value = match.group(1)!;
+    final value = match?.group(1) ?? response.headers['x-session-id'];
+    if (value == null) return;
     if (value == _sessionId) return;
     _sessionId = value.isEmpty ? null : value;
     await _saveSession();
@@ -483,6 +486,9 @@ class ApiClient extends ChangeNotifier {
       if (data != null) 'Content-Type': 'application/json',
       if (_token != null) 'Authorization': 'Token $_token',
       if (_sessionId != null && !kIsWeb) 'Cookie': 'sessionid=$_sessionId',
+      // Browser tidak mengirim cookie lintas situs; backend membaca session
+      // dari header ini untuk klien web.
+      if (_sessionId != null && kIsWeb) 'X-Session-Id': _sessionId!,
     };
 
     late final http.Response response;
@@ -547,15 +553,30 @@ class ApiClient extends ChangeNotifier {
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
       final message = _extractErrorMessage(body, response.statusCode);
-      throw ApiException(message, statusCode: response.statusCode);
+      final code = body is Map && body['code'] is String
+          ? body['code'] as String
+          : null;
+      throw ApiException(message, statusCode: response.statusCode, code: code);
     }
 
     return body;
   }
 
   String _extractErrorMessage(dynamic body, int statusCode) {
-    if (statusCode == 401 || statusCode == 403) {
+    if (statusCode == 401) {
       return 'Kamu tidak memiliki akses. Silakan login kembali.';
+    }
+    if (statusCode == 403) {
+      // Pesan bawaan DRF berbahasa Inggris; pesan aplikasi diteruskan.
+      final detail = body is Map ? body['detail'] : null;
+      if (detail is String &&
+          detail.isNotEmpty &&
+          !detail.startsWith('You do not have permission') &&
+          !detail.startsWith('Authentication credentials') &&
+          !detail.startsWith('CSRF')) {
+        return detail;
+      }
+      return 'Kamu tidak memiliki akses untuk tindakan ini.';
     }
 
     if (body is Map) {

@@ -12,7 +12,8 @@ import 'widgets/summary_row.dart';
 /// Formulir checkout barang thrift yang dipilih di Keranjang.
 ///
 /// Belum ada frame checkout di Figma, jadi gayanya mengikuti Keranjang.
-/// Setelah berhasil, halaman diganti dengan [PaymentPage] (QRIS).
+/// Setelah berhasil, halaman diganti dengan [PaymentPage]. Pembayaran langsung
+/// lunas karena Sirkula tidak memakai payment gateway.
 class CheckoutPage extends StatefulWidget {
   const CheckoutPage({
     super.key,
@@ -107,7 +108,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
       header: const SirkulaHeader(title: 'Checkout'),
       bottom: SirkulaButton(
         label: 'Bayar ${formatRupiah(_total)}',
-        icon: LucideIcons.qrCode,
+        icon: LucideIcons.wallet,
         loading: _submitting,
         onPressed: _submit,
       ),
@@ -252,7 +253,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
               borderRadius: BorderRadius.circular(SirkulaRadius.md),
             ),
             child: const Text(
-              'Pembayaran memakai QRIS. Kode QR muncul setelah pesanan dibuat.',
+              'Pembayaran langsung diproses setelah pesanan dibuat.',
               style: TextStyle(fontSize: 12, color: SirkulaColors.primary),
             ),
           ),
