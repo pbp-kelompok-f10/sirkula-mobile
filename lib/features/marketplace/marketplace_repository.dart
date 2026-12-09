@@ -122,49 +122,8 @@ class MarketplaceRepository {
     await api.delete('marketplace/my/products/$productId/images/$imageId/');
   }
 
-  Future<CartSummary> fetchCart() async {
-    final data = await api.get('transactions/cart/');
-    if (data is Map) {
-      return CartSummary.fromJson(Map<String, dynamic>.from(data));
-    }
-    return const CartSummary(items: [], total: 0);
-  }
-
   Future<void> addToCart(int productId) async {
     await api.post('transactions/cart/items/$productId/', {});
-  }
-
-  Future<void> removeFromCart(int productId) async {
-    await api.delete('transactions/cart/items/$productId/');
-  }
-
-  Future<void> clearCart() async {
-    await api.delete('transactions/cart/');
-  }
-
-  Future<Map<String, dynamic>> checkout({
-    required String address,
-    required String phoneNumber,
-    required String purchaseMethod,
-    required String shippingMethod,
-  }) async {
-    final data = await api.post('transactions/checkout/', {
-      'address': address.trim(),
-      'phone_number': phoneNumber.trim(),
-      'purchase_method': purchaseMethod,
-      'shipping_method': shippingMethod,
-    });
-    return data is Map
-        ? Map<String, dynamic>.from(data)
-        : const <String, dynamic>{};
-  }
-
-  Future<List<BarterOfferSummary>> fetchOutgoingBarterOffers() async {
-    final data = await api.get('bartering/offers/?direction=outgoing');
-    return _extractList(data)
-        .whereType<Map>()
-        .map((e) => BarterOfferSummary.fromJson(Map<String, dynamic>.from(e)))
-        .toList();
   }
 
   Future<void> createBarterOffer({

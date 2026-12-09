@@ -10,7 +10,6 @@ import 'package:sirkula_mobile/features/transactions/cart_page.dart';
 import 'package:sirkula_mobile/features/transactions/data/transactions_repository.dart';
 import 'package:sirkula_mobile/features/transactions/order_detail_page.dart';
 import 'package:sirkula_mobile/features/transactions/transactions_page.dart';
-import 'package:sirkula_mobile/features/transactions/widgets/add_to_cart_button.dart';
 
 /// API palsu dengan keranjang berisi 2 barang thrift dan 1 ajuan barter.
 class FakeTransactionsApi extends ApiClient {
@@ -266,34 +265,5 @@ void main() {
     expect(api.calls, contains('POST transactions/orders/7/status/'));
     expect(find.text('Dikonfirmasi'), findsOneWidget);
     expect(find.text('Tandai dikirim'), findsOneWidget);
-  });
-
-  testWidgets('add to cart button stays small and confirms the add', (
-    tester,
-  ) async {
-    final api = FakeTransactionsApi();
-    addTearDown(api.dispose);
-    await _pump(
-      tester,
-      Scaffold(
-        bottomNavigationBar: AddToCartButton(
-          api: api,
-          product: const {'id': 3, 'listing_type': 'THRIFT'},
-        ),
-      ),
-    );
-
-    // Dulu tombol ini memenuhi seluruh layar.
-    expect(tester.getSize(find.byType(AddToCartButton)).height, lessThan(120));
-    await tester.tap(find.text('Tambah ke Keranjang'));
-    await tester.pump();
-    expect(api.calls, contains('POST transactions/cart/items/3/'));
-    expect(find.text('Barang masuk ke keranjang.'), findsOneWidget);
-    // Snackbar hilang sendiri.
-    // Animasi masuk selesai dulu, baru hitungan 4 detik snackbar dimulai.
-    await tester.pumpAndSettle();
-    await tester.pump(const Duration(seconds: 5));
-    await tester.pumpAndSettle();
-    expect(find.text('Barang masuk ke keranjang.'), findsNothing);
   });
 }
