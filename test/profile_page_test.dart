@@ -4,9 +4,9 @@ import 'package:sirkula_mobile/core/api_client.dart';
 import 'package:sirkula_mobile/features/profile/profile_page.dart';
 
 class FakeProfileApi extends ApiClient {
-  FakeProfileApi({bool authenticated = true}) : _authenticated = authenticated;
+  FakeProfileApi({this.authenticated = true});
 
-  bool _authenticated;
+  bool authenticated;
   Object? profileError;
   bool logoutCalled = false;
   final patches = <Map<String, dynamic>>[];
@@ -22,7 +22,7 @@ class FakeProfileApi extends ApiClient {
   };
 
   @override
-  bool get isAuthenticated => _authenticated;
+  bool get isAuthenticated => authenticated;
 
   @override
   Future<dynamic> get(String path) async {
@@ -43,7 +43,7 @@ class FakeProfileApi extends ApiClient {
   @override
   Future<void> logout() async {
     logoutCalled = true;
-    _authenticated = false;
+    authenticated = false;
     notifyListeners();
   }
 }
