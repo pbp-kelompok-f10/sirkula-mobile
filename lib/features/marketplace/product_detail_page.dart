@@ -154,79 +154,19 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
       );
       return;
     }
-    var selectedOfferedId = myBarterProducts.first.id;
-    final messageController = TextEditingController();
-    final submitted = await showDialog<bool>(
+    final offer = await showDialog<_BarterOfferChoice>(
       context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Ajukan Barter'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Tukar dengan: ${product.name}'),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<int>(
-                  initialValue: selectedOfferedId,
-                  decoration: const InputDecoration(
-                    labelText: 'Pilih barang milikmu',
-                  ),
-                  items: myBarterProducts
-                      .map(
-                        (item) => DropdownMenuItem<int>(
-                          value: item.id,
-                          child: Text(
-                            item.name,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (value) {
-                    if (value != null) {
-                      setDialogState(() => selectedOfferedId = value);
-                    }
-                  },
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: messageController,
-                  maxLines: 3,
-                  decoration: const InputDecoration(
-                    labelText: 'Pesan untuk pemilik (opsional)',
-                    hintText: 'Tulis kondisi atau lokasi COD...',
-                  ),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Batal'),
-            ),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: MarketplacePalette.primary,
-              ),
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Kirim Tawaran'),
-            ),
-          ],
-        ),
+      builder: (_) => _BarterOfferDialog(
+        product: product,
+        myBarterProducts: myBarterProducts,
       ),
     );
-    if (submitted != true || !mounted) {
-      messageController.dispose();
-      return;
-    }
+    if (offer == null || !mounted) return;
     try {
       await _repository.createBarterOffer(
         requestedProductId: product.id,
-        offeredProductId: selectedOfferedId,
-        message: messageController.text,
+        offeredProductId: offer.offeredId,
+        message: offer.message,
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -236,8 +176,6 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text('$error')));
-    } finally {
-      messageController.dispose();
     }
   }
 
@@ -679,6 +617,93 @@ class _SpecRow extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+typedef _BarterOfferChoice = ({int offeredId, String message});
+
+/// Dialog pengajuan barter. Controller pesan dimiliki State agar baru
+/// di-dispose setelah animasi tutup dialog selesai.
+class _BarterOfferDialog extends StatefulWidget {
+  const _BarterOfferDialog({
+    required this.product,
+    required this.myBarterProducts,
+  });
+
+  final MarketplaceProduct product;
+  final List<MarketplaceProduct> myBarterProducts;
+
+  @override
+  State<_BarterOfferDialog> createState() => _BarterOfferDialogState();
+}
+
+class _BarterOfferDialogState extends State<_BarterOfferDialog> {
+  final _message = TextEditingController();
+  late int _selectedOfferedId = widget.myBarterProducts.first.id;
+
+  @override
+  void dispose() {
+    _message.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Ajukan Barter'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Tukar dengan: ${widget.product.name}'),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<int>(
+              initialValue: _selectedOfferedId,
+              decoration: const InputDecoration(
+                labelText: 'Pilih barang milikmu',
+              ),
+              items: widget.myBarterProducts
+                  .map(
+                    (item) => DropdownMenuItem<int>(
+                      value: item.id,
+                      child: Text(item.name, overflow: TextOverflow.ellipsis),
+                    ),
+                  )
+                  .toList(),
+              onChanged: (value) {
+                if (value != null) setState(() => _selectedOfferedId = value);
+              },
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _message,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                labelText: 'Pesan untuk pemilik (opsional)',
+                hintText: 'Tulis kondisi atau lokasi COD...',
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Batal'),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: MarketplacePalette.primary,
+          ),
+          onPressed: () => Navigator.pop<_BarterOfferChoice>(context, (
+            offeredId: _selectedOfferedId,
+            message: _message.text,
+          )),
+          child: const Text('Kirim Tawaran'),
+        ),
+      ],
     );
   }
 }
