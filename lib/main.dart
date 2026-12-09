@@ -20,7 +20,10 @@ void main() {
 }
 
 class SirkulaApp extends StatefulWidget {
-  const SirkulaApp({super.key});
+  /// [api] hanya diberikan oleh tes; aplikasi membuat ApiClient sendiri.
+  const SirkulaApp({super.key, this.api});
+
+  final ApiClient? api;
 
   @override
   State<SirkulaApp> createState() => _SirkulaAppState();
@@ -28,12 +31,14 @@ class SirkulaApp extends StatefulWidget {
 
 class _SirkulaAppState extends State<SirkulaApp> {
   late final ApiClient _api;
+  late final bool _ownsApi;
   bool _sessionReady = false;
 
   @override
   void initState() {
     super.initState();
-    _api = ApiClient();
+    _ownsApi = widget.api == null;
+    _api = widget.api ?? ApiClient();
 
     _api.restoreSession().catchError((Object _) {}).whenComplete(() {
       if (mounted) {
@@ -44,7 +49,7 @@ class _SirkulaAppState extends State<SirkulaApp> {
 
   @override
   void dispose() {
-    _api.dispose();
+    if (_ownsApi) _api.dispose();
     super.dispose();
   }
 

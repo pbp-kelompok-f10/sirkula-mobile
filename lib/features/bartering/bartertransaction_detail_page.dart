@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:sirkula_mobile/core/api_client.dart';
+
 import 'offer_detail_page.dart';
 
 class TransactionDetailPage extends StatefulWidget {
@@ -221,12 +222,16 @@ class _DetailRow extends StatelessWidget {
             label,
             style: const TextStyle(fontSize: 13, color: Color(0xFF5A655E)),
           ),
-          Text(
-            value,
-            style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: Color(0xFF1A3C2B),
+          const SizedBox(width: 12),
+          Flexible(
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF1A3C2B),
+              ),
             ),
           ),
         ],

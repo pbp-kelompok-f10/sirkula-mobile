@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:sirkula_mobile/core/api_client.dart';
 import 'offer_detail_page.dart';
+import 'bartertransaction_detail_page.dart';
 
 class BarteringPage extends StatefulWidget {
   const BarteringPage({super.key, required this.api});
@@ -188,6 +189,17 @@ class _BarteringPageState extends State<BarteringPage> {
             for (final transaction in _transactions!)
               _TransactionCard(
                 transaction: Map<String, dynamic>.from(transaction as Map),
+                onTap: () async {
+                  await Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => TransactionDetailPage(
+                        api: widget.api,
+                        transactionId: transaction['id'],
+                      ),
+                    ),
+                  );
+                  if (mounted) _load();
+                },
               ),
           ],
         ),
@@ -554,8 +566,9 @@ class _OfferCard extends StatelessWidget {
 }
 
 class _TransactionCard extends StatelessWidget {
-  const _TransactionCard({required this.transaction});
+  const _TransactionCard({required this.transaction, this.onTap});
   final Map<String, dynamic> transaction;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) => Card(
@@ -582,6 +595,8 @@ class _TransactionCard extends StatelessWidget {
         'Penawaran #${transaction['offer']}\nDibuat: ${_date(transaction['created_at'])}${transaction['completed_at'] == null ? '' : '\nSelesai: ${_date(transaction['completed_at'])}'}',
       ),
       isThreeLine: true,
+      trailing: const Icon(Icons.chevron_right, color: Color(0xFF1A3C2B)),
+      onTap: onTap,
     ),
   );
 }

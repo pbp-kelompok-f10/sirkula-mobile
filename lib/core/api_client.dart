@@ -17,9 +17,18 @@ class ApiException implements Exception {
 }
 
 class ApiClient extends ChangeNotifier {
-  ApiClient({http.Client? client, FlutterSecureStorage? storage})
-    : _client = client ?? http.Client(),
-      _storage = storage ?? const FlutterSecureStorage();
+  ApiClient({
+    http.Client? client,
+    FlutterSecureStorage? storage,
+    String? baseUrl,
+  }) : _client = client ?? http.Client(),
+       _storage = storage ?? const FlutterSecureStorage(),
+       // ignore: prefer_initializing_formals
+       _baseUrl = baseUrl;
+
+  /// Menimpa `API_BASE_URL`; dipakai terutama oleh tes agar tidak bergantung
+  /// pada alamat default.
+  final String? _baseUrl;
 
   final http.Client _client;
   final FlutterSecureStorage _storage;
@@ -37,7 +46,8 @@ class ApiClient extends ChangeNotifier {
     defaultValue: 'https://zayyan-ramadzaki-sirkula.pws.cs.ui.ac.id',
   );
 
-  String get baseUrl => _configuredBaseUrl.replaceFirst(RegExp(r'/+$'), '');
+  String get baseUrl =>
+      (_baseUrl ?? _configuredBaseUrl).replaceFirst(RegExp(r'/+$'), '');
 
   bool get isAuthenticated => _token != null;
 

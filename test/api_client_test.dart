@@ -10,15 +10,28 @@ import 'package:sirkula_mobile/core/api_client.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('uses the PWS backend unless API_BASE_URL overrides it', () {
+    final client = ApiClient();
+    addTearDown(client.dispose);
+    expect(
+      client.baseUrl,
+      const String.fromEnvironment(
+        'API_BASE_URL',
+        defaultValue: 'https://zayyan-ramadzaki-sirkula.pws.cs.ui.ac.id',
+      ),
+    );
+  });
+
   test(
     'login sends credentials and uses the token for profile requests',
     () async {
       FlutterSecureStorage.setMockInitialValues({});
       final paths = <String>[];
       final client = ApiClient(
+        baseUrl: 'https://api.example.test/',
         client: MockClient((request) async {
           expect(request.url.scheme, 'https');
-          expect(request.url.host, 'zayyan-ramadzaki-sirkula.pws.cs.ui.ac.id');
+          expect(request.url.host, 'api.example.test');
           paths.add(request.url.path);
           if (request.url.path.endsWith('/accounts/login/')) {
             expect(jsonDecode(request.body), {
