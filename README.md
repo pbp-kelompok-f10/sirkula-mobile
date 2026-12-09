@@ -4,6 +4,8 @@
   </a>
 </p>
 
+<p align="center"><b>PBP Final Project — Kelompok F10</b>
+
 <p align="center">
   <a href="https://github.com/pbp-kelompok-f10/sirkula-mobile/actions/workflows/cicd.yml"><img alt="CI/CD" src="https://img.shields.io/github/actions/workflow/status/pbp-kelompok-f10/sirkula-mobile/cicd.yml?branch=main&label=CI%2FCD&style=for-the-badge&labelColor=1c472f&color=3f7a55&logoColor=white&logo=githubactions"></a>
   <a href="https://github.com/pbp-kelompok-f10/sirkula-mobile/releases/latest"><img alt="Latest APK" src="https://img.shields.io/github/v/release/pbp-kelompok-f10/sirkula-mobile?label=APK&style=for-the-badge&labelColor=1c472f&color=3f7a55&logoColor=white&logo=android"></a>
@@ -32,10 +34,11 @@
     <img src="https://img.youtube.com/vi/n4m08gA4MXA/hqdefault.jpg" alt="Video demo Sirkula" width="640">
   </a>
   <br>
-  <b><a href="https://youtu.be/n4m08gA4MXA">Tonton video demo Sirkula di YouTube</a></b>
+  <br>
+  <b><a href="https://youtu.be/n4m08gA4MXA">▶️ Tonton video demo Sirkula di YouTube</a></b>
+  <br>
+  <br><a href="https://github.com/pbp-kelompok-f10/sirkula-mobile/releases/latest">📥 Download Latest APK</a></p>
 </p>
-
-<p align="center"><b>PBP Final Project — Kelompok F10</b><br><a href="https://github.com/pbp-kelompok-f10/sirkula-mobile/releases/latest">Download Latest APK</a></p>
 
 ## 📖 Tentang Sirkula
 
