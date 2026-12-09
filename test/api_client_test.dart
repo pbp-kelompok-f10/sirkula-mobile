@@ -303,4 +303,79 @@ void main() {
     );
     expect(methods, ['PUT', 'PATCH', 'DELETE', 'POST']);
   });
+
+  group('error responses', () {
+    Future<ApiException> failWith(int status, Object? body) async {
+      FlutterSecureStorage.setMockInitialValues({});
+      final client = ApiClient(
+        client: MockClient(
+          (_) async => http.Response(
+            body == null ? '' : jsonEncode(body),
+            status,
+            headers: {'content-type': 'application/json'},
+          ),
+        ),
+      );
+      addTearDown(client.dispose);
+      try {
+        await client.post('bartering/offers/1/accept/', {});
+      } on ApiException catch (error) {
+        return error;
+      }
+      fail('Permintaan seharusnya gagal.');
+    }
+
+    test('401 asks the user to log in again', () async {
+      final error = await failWith(401, {'detail': 'Invalid token.'});
+      expect(
+        error.message,
+        'Kamu tidak memiliki akses. Silakan login kembali.',
+      );
+      expect(error.statusCode, 401);
+    });
+
+    test('403 keeps the backend message and code', () async {
+      final error = await failWith(403, {
+        'detail': 'Generate preview dinonaktifkan.',
+        'code': 'preview_disabled',
+      });
+      expect(error.message, 'Generate preview dinonaktifkan.');
+      expect(error.code, 'preview_disabled');
+    });
+
+    test('403 with the default DRF message is translated', () async {
+      final error = await failWith(403, {
+        'detail': 'You do not have permission to perform this action.',
+      });
+      expect(error.message, 'Kamu tidak memiliki akses untuk tindakan ini.');
+      expect(error.code, isNull);
+    });
+
+    test('other errors expose the backend code', () async {
+      final error = await failWith(409, {
+        'detail': 'Pakaian sedang disinkronkan.',
+        'code': 'busy',
+      });
+      expect(error.message, 'Pakaian sedang disinkronkan.');
+      expect(error.code, 'busy');
+      expect(error.statusCode, 409);
+    });
+  });
+
+  test('remembers a session sent in the X-Session-Id header', () async {
+    FlutterSecureStorage.setMockInitialValues({});
+    final cookies = <String?>[];
+    final client = ApiClient(
+      client: MockClient((request) async {
+        cookies.add(request.headers['Cookie']);
+        return http.Response('{}', 200, headers: {'x-session-id': 'xyz789'});
+      }),
+    );
+    addTearDown(client.dispose);
+
+    await client.get('transactions/cart/');
+    await client.get('transactions/cart/');
+
+    expect(cookies, [null, 'sessionid=xyz789']);
+  });
 }

@@ -302,4 +302,78 @@ void main() {
       expect(api.generations, 0);
     },
   );
+
+  for (final (code, status, text) in [
+    ('preview_disabled', 403, 'Pembuatan preview sedang dinonaktifkan.'),
+    ('preview_limit', 429, 'Kuota preview telah habis.'),
+  ]) {
+    testWidgets('a $code response shows its state without retrying', (
+      tester,
+    ) async {
+      final api = _StylistApi()
+        ..generateError = ApiException(
+          'Pesan backend',
+          statusCode: status,
+          code: code,
+        );
+      await _open(tester, api);
+      await tester.tap(find.text('Outfit terbaik'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Buat preview'));
+      await tester.pumpAndSettle();
+
+      expect(find.text(text), findsOneWidget);
+      expect(find.text('Buat preview'), findsNothing);
+      expect(find.text('Cek status preview'), findsNothing);
+      // Foto asli pasangan tetap tampil.
+      expect(find.text('Kaos Putih'), findsOneWidget);
+      expect(find.text('Celana Krem'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 10));
+      expect(api.generations, 1);
+    });
+  }
+
+  testWidgets('a wardrobe that is not ready explains what is missing', (
+    tester,
+  ) async {
+    final api = _StylistApi()
+      ..matchError = const ApiException(
+        'Tambahkan pakaian aktif dengan foto di Wardrobe terlebih dahulu.',
+        statusCode: 400,
+      );
+    await _open(tester, api);
+    await tester.tap(find.text('Acak outfit'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(
+        'Tambahkan pakaian aktif dengan foto di Wardrobe terlebih dahulu. '
+        'Tambahkan 1 atasan (Kaos, Kemeja, atau Outer) dan 1 Celana berfoto '
+        'di Lemari.',
+      ),
+      findsOneWidget,
+    );
+    expect(api.requests.single.$2, 'random');
+  });
+
+  testWidgets('service errors from the backend are shown as sent', (
+    tester,
+  ) async {
+    final api = _StylistApi()
+      ..matchError = const ApiException(
+        'Pakaian sedang disinkronkan. Tunggu sebentar lalu coba kembali.',
+        statusCode: 409,
+        code: 'busy',
+      );
+    await _open(tester, api);
+    await tester.tap(find.text('Outfit terbaik'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(
+        'Pakaian sedang disinkronkan. Tunggu sebentar lalu coba kembali.',
+      ),
+      findsOneWidget,
+    );
+  });
 }

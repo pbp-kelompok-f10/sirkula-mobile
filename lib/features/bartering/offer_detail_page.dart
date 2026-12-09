@@ -19,7 +19,10 @@ class _OfferDetailPageState extends State<OfferDetailPage> {
   dynamic _requestedProduct;
   bool _loading = true;
   bool _acting = false;
-  bool _mouAgreed = false;
+
+  /// Persetujuan dari sesi ini; dipakai bila backend belum menyimpan MoU
+  /// atau peran pengguna tidak dapat ditentukan.
+  bool _localMouAgreed = false;
   Object? _error;
 
   /// `proposer` atau `recipient`; null bila peran tidak dapat ditentukan,
@@ -88,6 +91,19 @@ class _OfferDetailPageState extends State<OfferDetailPage> {
     }
   }
 
+  /// Backend mencatat persetujuan MoU per pihak sejak migrasi 0004.
+  bool get _mouStoredByBackend {
+    final offer = _offer as Map<String, dynamic>?;
+    return offer?.containsKey('proposer_mou_agreed_at') ?? false;
+  }
+
+  bool get _mouAgreed {
+    final offer = _offer as Map<String, dynamic>?;
+    final role = _role;
+    if (role != null && offer?['${role}_mou_agreed_at'] != null) return true;
+    return _localMouAgreed;
+  }
+
   Future<void> _openMouPage() async {
     final offer = _offer as Map<String, dynamic>?;
     final offeredMap = _offeredProduct as Map<String, dynamic>?;
@@ -110,12 +126,16 @@ class _OfferDetailPageState extends State<OfferDetailPage> {
       ),
     );
 
-    if (agreed == true && mounted) {
-      setState(() => _mouAgreed = true);
+    if (agreed != true || !mounted || _mouAgreed) return;
+    if (_mouStoredByBackend) {
+      final saved = await _performAction('agree_mou');
+      if (saved && mounted) setState(() => _localMouAgreed = true);
+    } else {
+      setState(() => _localMouAgreed = true);
     }
   }
 
-  Future<void> _performAction(
+  Future<bool> _performAction(
     String action, {
     Map<String, dynamic>? payload,
   }) async {
@@ -125,15 +145,17 @@ class _OfferDetailPageState extends State<OfferDetailPage> {
         'bartering/offers/${widget.offerId}/$action/',
         payload ?? const <String, dynamic>{},
       );
-      if (!mounted) return;
+      if (!mounted) return true;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('${_actionLabel(action)} berhasil diproses.')),
       );
       await _loadDetail();
+      return true;
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted) return false;
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text('Gagal memproses aksi: $e')));
+      return false;
     } finally {
       if (mounted) setState(() => _acting = false);
     }
@@ -440,13 +462,16 @@ class _OfferDetailPageState extends State<OfferDetailPage> {
           ),
       ]);
     } else if (status == 'ACCEPTED') {
-      if (myTracking.isNotEmpty) {
+      final mouMissing = _mouStoredByBackend && !_mouAgreed;
+      if (mouMissing) {
+        note = 'Setujui MoU barter sebelum mengirim resi.';
+      } else if (myTracking.isNotEmpty) {
         note = 'Resi Anda sudah terkirim. Menunggu resi dari pihak lain.';
       }
       buttons.add(
         Expanded(
           child: ElevatedButton.icon(
-            onPressed: _showShippingDialog,
+            onPressed: mouMissing ? null : _showShippingDialog,
             icon: const Icon(Icons.local_shipping_outlined),
             label: Text(
               myTracking.isNotEmpty
@@ -611,6 +636,7 @@ String _actionLabel(String action) => switch (action) {
   'cancel' => 'Pembatalan tawaran',
   'shipping' => 'Nomor resi',
   'received' => 'Konfirmasi penerimaan',
+  'agree_mou' => 'Persetujuan MoU',
   _ => 'Aksi',
 };
 
