@@ -14,29 +14,38 @@ class _WardrobeHeader extends StatelessWidget {
       Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          TextButton(
-            onPressed: onOpenMenu,
-            style: TextButton.styleFrom(padding: EdgeInsets.zero),
-            child: Tooltip(
-              message: MaterialLocalizations.of(context).openAppDrawerTooltip,
-              child: Image.asset(
-                'logo/sirkula.png',
-                width: 128,
-                color: _green,
-                semanticLabel: 'Sirkula',
+          if (onOpenMenu == null)
+            Image.asset(
+              'logo/sirkula.png',
+              width: 128,
+              color: _green,
+              semanticLabel: 'Sirkula',
+            )
+          else
+            TextButton(
+              onPressed: onOpenMenu,
+              style: TextButton.styleFrom(padding: EdgeInsets.zero),
+              child: Tooltip(
+                message: MaterialLocalizations.of(context).openAppDrawerTooltip,
+                child: Image.asset(
+                  'logo/sirkula.png',
+                  width: 128,
+                  color: _green,
+                  semanticLabel: 'Sirkula',
+                ),
               ),
             ),
-          ),
-          IconButton(
-            tooltip: 'Buka profil',
-            onPressed: onOpenProfile,
-            icon: const CircleAvatar(
-              radius: 19,
-              backgroundColor: Color(0xffe1e4dd),
-              foregroundColor: _green,
-              child: Icon(Icons.person_outline, size: 22),
+          if (onOpenProfile != null)
+            IconButton(
+              tooltip: 'Buka profil',
+              onPressed: onOpenProfile,
+              icon: const CircleAvatar(
+                radius: 19,
+                backgroundColor: Color(0xffe1e4dd),
+                foregroundColor: _green,
+                child: Icon(Icons.person_outline, size: 22),
+              ),
             ),
-          ),
         ],
       ),
       const SizedBox(height: 10),

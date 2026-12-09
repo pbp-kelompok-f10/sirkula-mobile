@@ -158,10 +158,7 @@ class _HomePageState extends State<HomePage> {
     FocusScope.of(context).unfocus();
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => SirkulaPage(
-          header: SirkulaHeader(title: 'Hasil "$keyword"'),
-          body: MarketplacePage(api: widget.api, initialQuery: keyword),
-        ),
+        builder: (_) => MarketplacePage(api: widget.api, initialQuery: keyword),
       ),
     );
   }

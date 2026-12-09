@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sirkula_mobile/core/api_client.dart';
 import 'package:sirkula_mobile/features/home/home_page.dart';
+import 'package:sirkula_mobile/features/marketplace/marketplace_page.dart';
 import 'package:sirkula_mobile/features/home/widgets/wardrobe_promo_card.dart';
 
 const _products = [
@@ -137,7 +138,7 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pumpAndSettle();
 
-    expect(find.text('Hasil "jaket"'), findsOneWidget);
+    expect(find.byType(MarketplacePage), findsOneWidget);
     expect(api.requestedPaths, contains('marketplace/products/?q=jaket'));
   });
 

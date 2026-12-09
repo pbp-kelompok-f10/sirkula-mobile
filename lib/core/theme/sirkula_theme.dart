@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'sirkula_colors.dart';
 
@@ -23,6 +24,13 @@ abstract final class SirkulaRadius {
 
 /// Tema aplikasi berdasarkan Figma: font Poppins, hijau Sirkula,
 /// input abu-abu membulat, chip outline, dan kartu bergaris tepi.
+/// Ikon status bar gelap di atas latar terang (dipakai di seluruh app).
+const sirkulaStatusBarStyle = SystemUiOverlayStyle(
+  statusBarColor: Colors.transparent,
+  statusBarIconBrightness: Brightness.dark,
+  statusBarBrightness: Brightness.light,
+);
+
 abstract final class SirkulaTheme {
   static ThemeData get light {
     final scheme = ColorScheme.fromSeed(
@@ -55,6 +63,7 @@ abstract final class SirkulaTheme {
         titleSmall: text.titleSmall?.copyWith(fontWeight: FontWeight.w600),
       ),
       appBarTheme: const AppBarTheme(
+        systemOverlayStyle: sirkulaStatusBarStyle,
         backgroundColor: SirkulaColors.background,
         foregroundColor: SirkulaColors.primary,
         surfaceTintColor: Colors.transparent,

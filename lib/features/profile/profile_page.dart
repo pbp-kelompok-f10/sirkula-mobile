@@ -1,11 +1,27 @@
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:sirkula_mobile/core/api_client.dart';
+import 'package:sirkula_mobile/core/layout/layout.dart';
+import 'package:sirkula_mobile/features/discovery/discovery_page.dart';
+import 'package:sirkula_mobile/features/marketplace/seller_products_page.dart';
+import 'package:sirkula_mobile/features/profile/change_password_page.dart';
+import 'package:sirkula_mobile/features/profile/profile_info_sheets.dart';
 
 class ProfilePage extends StatefulWidget {
-  const ProfilePage({super.key, required this.api});
+  const ProfilePage({
+    super.key,
+    required this.api,
+    this.onOpenWardrobe,
+    this.onOpenBarter,
+    this.onOpenThrift,
+  });
 
   final ApiClient api;
+
+  /// Pindah tab di `AppShell`; null bila halaman dibuka tanpa navbar.
+  final VoidCallback? onOpenWardrobe;
+  final VoidCallback? onOpenBarter;
+  final VoidCallback? onOpenThrift;
 
   @override
   State<ProfilePage> createState() => _ProfilePageState();
@@ -37,6 +53,17 @@ class _ProfilePageState extends State<ProfilePage> {
     widget.api.addListener(_onApiChanged);
     if (_authenticated) _loadProfile();
   }
+
+  void _push(Widget page) {
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+  }
+
+  void _openAddresses() => _push(
+    SirkulaPage(
+      header: const SirkulaHeader(title: 'Alamat saya'),
+      body: DiscoveryPage(api: widget.api),
+    ),
+  );
 
   void _startEditing() {
     _editFullName.text = _value('full_name');
@@ -401,6 +428,7 @@ class _ProfilePageState extends State<ProfilePage> {
         : (fullName.isNotEmpty ? fullName : username);
 
     final location = _value('location');
+    final bio = _value('bio');
 
     final avatar = _value('avatar');
     final avatarUrl = avatar.isEmpty
@@ -457,6 +485,9 @@ class _ProfilePageState extends State<ProfilePage> {
                               foregroundImage: avatarUrl == null
                                   ? null
                                   : NetworkImage(avatarUrl),
+                              onForegroundImageError: avatarUrl == null
+                                  ? null
+                                  : (_, _) {},
                               child: avatarUrl == null
                                   ? const Icon(
                                       Icons.person_outline,
@@ -538,6 +569,16 @@ class _ProfilePageState extends State<ProfilePage> {
                         ),
                       ],
                     ),
+                    if (bio.isNotEmpty) ...[
+                      const SizedBox(height: 7),
+                      Text(
+                        bio,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          color: secondaryText,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -565,48 +606,58 @@ class _ProfilePageState extends State<ProfilePage> {
           const SizedBox(height: 16),
 
           // LEMARI VIRTUAL
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-            decoration: BoxDecoration(
-              color: lightGreen,
+          Material(
+            color: lightGreen,
+            borderRadius: BorderRadius.circular(20),
+            child: InkWell(
               borderRadius: BorderRadius.circular(20),
-            ),
-            child: Row(
-              children: [
-                const Icon(
-                  Icons.checkroom_outlined,
-                  color: darkGreen,
-                  size: 36,
+              onTap: widget.onOpenWardrobe,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 16,
                 ),
-                const SizedBox(width: 18),
-                const Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Lemari virtual',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: darkGreen,
-                        ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.checkroom_outlined,
+                      color: darkGreen,
+                      size: 36,
+                    ),
+                    const SizedBox(width: 18),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Lemari virtual',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              color: darkGreen,
+                            ),
+                          ),
+                          SizedBox(height: 4),
+                          Text(
+                            'Kelola koleksi pakaianmu',
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: secondaryText,
+                            ),
+                          ),
+                        ],
                       ),
-                      SizedBox(height: 4),
-                      Text(
-                        'Kelola koleksi pakaianmu',
-                        style: TextStyle(fontSize: 14, color: secondaryText),
+                    ),
+                    const Text(
+                      'Kelola →',
+                      style: TextStyle(
+                        color: darkGreen,
+                        fontWeight: FontWeight.w600,
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-                const Text(
-                  'Kelola →',
-                  style: TextStyle(
-                    color: darkGreen,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
 
@@ -616,9 +667,21 @@ class _ProfilePageState extends State<ProfilePage> {
           _profileMenuSection(
             'Aktivitas Saya',
             [
-              _profileMenuRow(Icons.swap_horiz, 'Ajuan barter'),
-              _profileMenuRow(Icons.shopping_bag_outlined, 'Pesanan thrift'),
-              _profileMenuRow(Icons.bookmark_border, 'Barang disimpan'),
+              _profileMenuRow(
+                Icons.swap_horiz,
+                'Ajuan barter',
+                widget.onOpenBarter,
+              ),
+              _profileMenuRow(
+                Icons.shopping_bag_outlined,
+                'Pesanan thrift',
+                widget.onOpenThrift,
+              ),
+              _profileMenuRow(
+                Icons.inventory_2_outlined,
+                'Produk saya',
+                () => _push(SellerProductsPage(api: widget.api)),
+              ),
             ],
             borderColor,
             darkGreen,
@@ -630,9 +693,21 @@ class _ProfilePageState extends State<ProfilePage> {
           _profileMenuSection(
             'Pengaturan Akun',
             [
-              _profileMenuRow(Icons.person_outline, 'Informasi pribadi'),
-              _profileMenuRow(Icons.location_on_outlined, 'Alamat saya'),
-              _profileMenuRow(Icons.verified_user_outlined, 'Keamanan akun'),
+              _profileMenuRow(
+                Icons.person_outline,
+                'Informasi pribadi',
+                _submitting ? null : _startEditing,
+              ),
+              _profileMenuRow(
+                Icons.location_on_outlined,
+                'Alamat saya',
+                _openAddresses,
+              ),
+              _profileMenuRow(
+                Icons.verified_user_outlined,
+                'Keamanan akun',
+                () => _push(ChangePasswordPage(api: widget.api)),
+              ),
             ],
             borderColor,
             darkGreen,
@@ -644,8 +719,16 @@ class _ProfilePageState extends State<ProfilePage> {
           _profileMenuSection(
             'Bantuan & Informasi',
             [
-              _profileMenuRow(Icons.send_outlined, 'Pusat bantuan'),
-              _profileMenuRow(Icons.info_outline, 'Tentang Sirkula'),
+              _profileMenuRow(
+                Icons.send_outlined,
+                'Pusat bantuan',
+                () => showHelpCenterSheet(context),
+              ),
+              _profileMenuRow(
+                Icons.info_outline,
+                'Tentang Sirkula',
+                () => showAboutSirkulaSheet(context),
+              ),
             ],
             borderColor,
             darkGreen,
@@ -728,27 +811,30 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   // KOMPONEN BARIS MENU
-  Widget _profileMenuRow(IconData icon, String title) {
+  Widget _profileMenuRow(IconData icon, String title, VoidCallback? onTap) {
     const darkGreen = Color(0xFF204D38);
 
-    return SizedBox(
-      height: 76,
-      child: Row(
-        children: [
-          Icon(icon, size: 27, color: darkGreen),
-          const SizedBox(width: 22),
-          Expanded(
-            child: Text(
-              title,
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w500,
-                color: darkGreen,
+    return InkWell(
+      onTap: onTap,
+      child: SizedBox(
+        height: 76,
+        child: Row(
+          children: [
+            Icon(icon, size: 27, color: darkGreen),
+            const SizedBox(width: 22),
+            Expanded(
+              child: Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w500,
+                  color: darkGreen,
+                ),
               ),
             ),
-          ),
-          const Icon(Icons.arrow_forward, color: darkGreen, size: 25),
-        ],
+            const Icon(Icons.arrow_forward, color: darkGreen, size: 25),
+          ],
+        ),
       ),
     );
   }

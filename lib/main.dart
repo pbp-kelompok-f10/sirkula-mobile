@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'core/api_client.dart';
@@ -113,8 +114,11 @@ class _AppShellState extends State<AppShell> {
 
   void _openFromHome(HomeDestination destination) {
     switch (destination) {
+      // Marketplace punya header "Shop" dan tombol kembali sendiri.
       case HomeDestination.marketplace:
-        _push('Marketplace', MarketplacePage(api: widget.api));
+        Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => MarketplacePage(api: widget.api)),
+        );
       case HomeDestination.discovery:
         _push('Discovery Map', DiscoveryPage(api: widget.api));
       // Keranjang punya header sendiri (dengan tombol "Kelola").
@@ -126,34 +130,47 @@ class _AppShellState extends State<AppShell> {
     }
   }
 
+  void _select(int index) => setState(() => _selected = index);
+
   Widget _tab(int index) {
     final api = widget.api;
     return switch (index) {
       0 => HomePage(api: api, onNavigate: _openFromHome),
-      1 => WardrobePage(api: api),
+      1 => WardrobePage(api: api, onOpenProfile: () => _select(4)),
       2 => BarteringPage(api: api),
       3 => TransactionsPage(api: api),
-      _ => ProfilePage(api: api),
+      _ => ProfilePage(
+        api: api,
+        onOpenWardrobe: () => _select(1),
+        onOpenBarter: () => _select(2),
+        onOpenThrift: () => _select(3),
+      ),
     };
   }
+
+  /// Tab yang sudah punya judul sendiri tidak diberi header tambahan.
+  static const _tabsWithOwnHeader = {0, 1, 4};
 
   @override
   Widget build(BuildContext context) {
     final page = _tab(_selected);
-    return Scaffold(
-      body: _selected == 0
-          ? page
-          : SirkulaPage(
-              header: SirkulaHeader(
-                title: _tabs[_selected].label,
-                showBack: false,
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: sirkulaStatusBarStyle,
+      child: Scaffold(
+        body: _tabsWithOwnHeader.contains(_selected)
+            ? SafeArea(bottom: false, child: page)
+            : SirkulaPage(
+                header: SirkulaHeader(
+                  title: _tabs[_selected].label,
+                  showBack: false,
+                ),
+                body: page,
               ),
-              body: page,
-            ),
-      bottomNavigationBar: SirkulaBottomNav(
-        items: _tabs,
-        currentIndex: _selected,
-        onTap: (index) => setState(() => _selected = index),
+        bottomNavigationBar: SirkulaBottomNav(
+          items: _tabs,
+          currentIndex: _selected,
+          onTap: _select,
+        ),
       ),
     );
   }
