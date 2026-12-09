@@ -238,8 +238,8 @@ void main() {
       await tester.tap(find.text('Outfit terbaik'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
-      await tester.enterText(find.byType(TextField), 'Acak outfit');
-      await tester.tap(find.byTooltip('Cari kombinasi'));
+      expect(find.byType(TextField), findsNothing);
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Acak outfit'));
       await tester.pumpAndSettle();
       final request = api.requests.last;
       expect((request.$3, request.$4), (_id, 1));

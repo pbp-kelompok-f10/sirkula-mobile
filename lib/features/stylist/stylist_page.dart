@@ -23,7 +23,6 @@ class StylistPage extends StatefulWidget {
 }
 
 class _StylistPageState extends State<StylistPage> {
-  final _prompt = TextEditingController();
   late int _session;
   int _operation = 0;
   int _historyLoad = 0;
@@ -69,7 +68,6 @@ class _StylistPageState extends State<StylistPage> {
     _current = null;
     _lastRequest = null;
     _requestKey = null;
-    _prompt.clear();
   }
 
   void _sessionChanged() {
@@ -194,19 +192,14 @@ class _StylistPageState extends State<StylistPage> {
           : [result, ..._history.where((item) => item.id != result.id)];
       _lastRequest = null;
       _requestKey = null;
-      _prompt.clear();
     });
   }
 
-  Future<void> _match({String? mode}) async {
+  Future<void> _match({required String mode}) async {
     final api = widget.api;
     if (_working || !api.isAuthenticated) return;
-    final text = mode == 'random'
-        ? 'Acak outfit'
-        : mode == 'best'
-        ? 'Outfit terbaik'
-        : _prompt.text.trim();
-    if (text.isEmpty) return;
+    // Backend hanya mengenal dua mode; teks ini juga menjadi judul riwayat.
+    final text = mode == 'random' ? 'Acak outfit' : 'Outfit terbaik';
     final selected = _current;
     final request = (
       prompt: text,
@@ -280,7 +273,6 @@ class _StylistPageState extends State<StylistPage> {
       _error = null;
       _lastRequest = null;
       _requestKey = null;
-      _prompt.clear();
     });
   }
 
@@ -305,7 +297,6 @@ class _StylistPageState extends State<StylistPage> {
   @override
   void dispose() {
     widget.api.removeListener(_sessionChanged);
-    _prompt.dispose();
     super.dispose();
   }
 
@@ -405,8 +396,11 @@ class _StylistPageState extends State<StylistPage> {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                const SizedBox(height: 10),
-                _promptField(),
+                const SizedBox(height: 8),
+                const Text(
+                  _requirementHint,
+                  style: TextStyle(color: Colors.white, fontSize: 13),
+                ),
               ],
             ),
           ),
@@ -542,7 +536,7 @@ class _StylistPageState extends State<StylistPage> {
       ),
       Padding(
         padding: const EdgeInsets.fromLTRB(20, 6, 20, 10),
-        child: _promptField(),
+        child: _modeButtons(),
       ),
     ],
   );
@@ -566,28 +560,33 @@ class _StylistPageState extends State<StylistPage> {
       ),
   ];
 
-  Widget _promptField() => TextField(
-    controller: _prompt,
-    enabled: !_working,
-    maxLength: 500,
-    textInputAction: TextInputAction.send,
-    onSubmitted: (_) => _match(),
-    decoration: InputDecoration(
-      filled: true,
-      fillColor: Colors.white,
-      counterText: '',
-      hintText: 'Misalnya outfit untuk kuliah',
-      semanticCounterText: '',
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
-      suffixIcon: IconButton(
-        tooltip: 'Cari kombinasi',
-        onPressed: _working ? null : () => _match(),
-        color: _green,
-        icon: const Icon(Icons.send_outlined),
+  /// Dua mode yang benar-benar didukung AI: tidak ada prompt bebas.
+  Widget _modeButtons() => Row(
+    children: [
+      Expanded(
+        child: FilledButton.icon(
+          onPressed: _working ? null : () => _match(mode: 'best'),
+          style: FilledButton.styleFrom(backgroundColor: _green),
+          icon: const Icon(Icons.checkroom_outlined, size: 18),
+          label: const Text('Outfit terbaik'),
+        ),
       ),
-    ),
+      const SizedBox(width: 10),
+      Expanded(
+        child: OutlinedButton.icon(
+          onPressed: _working ? null : () => _match(mode: 'random'),
+          icon: const Icon(Icons.shuffle, size: 18),
+          label: const Text('Acak outfit'),
+        ),
+      ),
+    ],
   );
 }
+
+const _requirementHint =
+    'AI memadukan foto di Lemari Virtual: minimal 1 atasan (Kaos/Kemeja/'
+    'Outer) dan 1 Celana aktif yang berfoto. Pilih Outfit terbaik atau Acak '
+    'outfit di bawah.';
 
 class _SectionTitle extends StatelessWidget {
   const _SectionTitle(this.text);
