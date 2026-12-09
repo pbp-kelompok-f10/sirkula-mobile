@@ -22,6 +22,10 @@ class _OfferDetailPageState extends State<OfferDetailPage> {
   bool _mouAgreed = false;
   Object? _error;
 
+  /// `proposer` atau `recipient`; null bila peran tidak dapat ditentukan,
+  /// dan dalam kasus itu semua aksi ditampilkan lalu diserahkan ke backend.
+  String? _role;
+
   @override
   void initState() {
     super.initState();
@@ -52,8 +56,24 @@ class _OfferDetailPageState extends State<OfferDetailPage> {
         requested = Map<String, dynamic>.from(p2 as Map);
       } catch (_) {}
 
+      // Pengaju memiliki produk yang ditawarkan, penerima memiliki produk
+      // target. Daftar produk sendiri tetap memuat produk yang sudah tidak
+      // tersedia, jadi peran tetap terbaca setelah barter diterima.
+      String? role;
+      try {
+        final mine = await widget.api.get('marketplace/my/products/');
+        final raw = mine is List ? mine : (mine as Map)['results'];
+        final ids = {for (final p in raw as List) '${(p as Map)['id']}'};
+        if (ids.contains('${offer['offered_product']}')) {
+          role = 'proposer';
+        } else if (ids.contains('${offer['requested_product']}')) {
+          role = 'recipient';
+        }
+      } catch (_) {}
+
       if (!mounted) return;
       setState(() {
+        _role = role;
         _offer = offer;
         _offeredProduct = offered;
         _requestedProduct = requested;
@@ -107,7 +127,7 @@ class _OfferDetailPageState extends State<OfferDetailPage> {
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Aksi "$action" berhasil diproses.')),
+        SnackBar(content: Text('${_actionLabel(action)} berhasil diproses.')),
       );
       await _loadDetail();
     } catch (e) {
@@ -368,52 +388,71 @@ class _OfferDetailPageState extends State<OfferDetailPage> {
   }
 
   Widget _buildActionBar(String status) {
+    final offer = _offer as Map<String, dynamic>?;
+    final role = _role;
+    final isRecipient = role != 'proposer';
+    final isProposer = role != 'recipient';
+    final myTracking = role == null
+        ? ''
+        : '${offer?['${role}_tracking_number'] ?? ''}';
+    final iReceived = role != null && offer?['${role}_received'] == true;
+
     final List<Widget> buttons = [];
+    String? note;
 
     if (status == 'PENDING') {
+      if (!isRecipient) note = 'Menunggu keputusan pemilik barang.';
       buttons.addAll([
-        Expanded(
-          child: OutlinedButton(
-            onPressed: () => _performAction('reject'),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: Colors.red.shade700,
-              side: BorderSide(color: Colors.red.shade700),
-              padding: const EdgeInsets.symmetric(vertical: 12),
+        if (isRecipient)
+          Expanded(
+            child: OutlinedButton(
+              onPressed: () => _performAction('reject'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Colors.red.shade700,
+                side: BorderSide(color: Colors.red.shade700),
+                padding: const EdgeInsets.symmetric(vertical: 12),
+              ),
+              child: const Text('Tolak'),
             ),
-            child: const Text('Tolak'),
           ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: OutlinedButton(
-            onPressed: () => _performAction('cancel'),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: const Color(0xFF5A655E),
-              padding: const EdgeInsets.symmetric(vertical: 12),
+        if (isProposer)
+          Expanded(
+            child: OutlinedButton(
+              onPressed: () => _performAction('cancel'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: const Color(0xFF5A655E),
+                padding: const EdgeInsets.symmetric(vertical: 12),
+              ),
+              child: const Text('Batalkan'),
             ),
-            child: const Text('Batalkan'),
           ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: ElevatedButton(
-            onPressed: () => _performAction('accept'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF1A3C2B),
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(vertical: 12),
+        if (isRecipient)
+          Expanded(
+            child: ElevatedButton(
+              onPressed: () => _performAction('accept'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF1A3C2B),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 12),
+              ),
+              child: const Text('Terima'),
             ),
-            child: const Text('Terima'),
           ),
-        ),
       ]);
     } else if (status == 'ACCEPTED') {
+      if (myTracking.isNotEmpty) {
+        note = 'Resi Anda sudah terkirim. Menunggu resi dari pihak lain.';
+      }
       buttons.add(
         Expanded(
           child: ElevatedButton.icon(
             onPressed: _showShippingDialog,
             icon: const Icon(Icons.local_shipping_outlined),
-            label: const Text('Konfirmasi Pengiriman (Input Resi)'),
+            label: Text(
+              myTracking.isNotEmpty
+                  ? 'Ubah Nomor Resi'
+                  : 'Konfirmasi Pengiriman (Input Resi)',
+            ),
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFF1A3C2B),
               foregroundColor: Colors.white,
@@ -422,6 +461,8 @@ class _OfferDetailPageState extends State<OfferDetailPage> {
           ),
         ),
       );
+    } else if (status == 'SHIPPING' && iReceived) {
+      note = 'Anda sudah mengonfirmasi penerimaan. Menunggu pihak lain.';
     } else if (status == 'SHIPPING') {
       buttons.add(
         Expanded(
@@ -439,7 +480,14 @@ class _OfferDetailPageState extends State<OfferDetailPage> {
       );
     }
 
-    if (buttons.isEmpty) return const SizedBox.shrink();
+    if (buttons.isEmpty && note == null) return const SizedBox.shrink();
+
+    final spaced = <Widget>[
+      for (var i = 0; i < buttons.length; i++) ...[
+        if (i > 0) const SizedBox(width: 8),
+        buttons[i],
+      ],
+    ];
 
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
@@ -447,7 +495,24 @@ class _OfferDetailPageState extends State<OfferDetailPage> {
         color: Colors.white,
         border: Border(top: BorderSide(color: Color(0xFFE3EAE5))),
       ),
-      child: Row(children: buttons),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (note != null)
+            Padding(
+              padding: EdgeInsets.only(bottom: buttons.isEmpty ? 0 : 10),
+              child: Text(
+                note,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  color: Color(0xFF5A655E),
+                ),
+              ),
+            ),
+          if (spaced.isNotEmpty) Row(children: spaced),
+        ],
+      ),
     );
   }
 }
@@ -539,6 +604,15 @@ class _ProductBubbleCard extends StatelessWidget {
     );
   }
 }
+
+String _actionLabel(String action) => switch (action) {
+  'accept' => 'Penerimaan tawaran',
+  'reject' => 'Penolakan tawaran',
+  'cancel' => 'Pembatalan tawaran',
+  'shipping' => 'Nomor resi',
+  'received' => 'Konfirmasi penerimaan',
+  _ => 'Aksi',
+};
 
 String _statusLabel(String value) => switch (value) {
   'PENDING' => 'Menunggu keputusan',

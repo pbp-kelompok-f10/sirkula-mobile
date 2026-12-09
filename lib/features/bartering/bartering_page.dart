@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:sirkula_mobile/core/api_client.dart';
+
 import 'offer_detail_page.dart';
 import 'bartertransaction_detail_page.dart';
 
@@ -260,13 +261,21 @@ class _CreateOfferSheetState extends State<_CreateOfferSheet> {
     try {
       final results = await Future.wait([
         widget.api.get('marketplace/my/products/'),
-        widget.api.get('marketplace/products/'),
+        widget.api.get('marketplace/products/?listing_type=BARTER'),
       ]);
       if (!mounted) return;
-      final mine = _parseList(results[0]);
-      final all = _parseList(results[1]);
-      final myIds = mine.map((e) => e['id']).toSet();
-      final others = all.where((e) => !myIds.contains(e['id'])).toList();
+      // Backend hanya menerima produk barter yang masih tersedia: milik
+      // sendiri sebagai barang yang ditawarkan, milik orang lain sebagai
+      // target.
+      bool barterable(dynamic p) =>
+          '${p['listing_type']}'.toUpperCase() == 'BARTER' &&
+          p['is_available'] != false;
+      final owned = _parseList(results[0]);
+      final myIds = owned.map((e) => e['id']).toSet();
+      final mine = owned.where(barterable).toList();
+      final others = _parseList(results[1])
+          .where((e) => barterable(e) && !myIds.contains(e['id']))
+          .toList();
 
       setState(() {
         _myProducts = mine;
@@ -295,14 +304,11 @@ class _CreateOfferSheetState extends State<_CreateOfferSheet> {
       _error = null;
     });
     try {
-      await widget.api.post(
-        'bartering/offers/',
-        {
-          'offered_product': _selectedOfferedId,
-          'requested_product': _selectedRequestedId,
-          'message': _messageController.text.trim(),
-        },
-      );
+      await widget.api.post('bartering/offers/', {
+        'offered_product': _selectedOfferedId,
+        'requested_product': _selectedRequestedId,
+        'message': _messageController.text.trim(),
+      });
       if (!mounted) return;
       Navigator.pop(context, true);
     } catch (e) {
@@ -357,7 +363,7 @@ class _CreateOfferSheetState extends State<_CreateOfferSheet> {
                   const SizedBox(height: 6),
                   if (_myProducts.isEmpty)
                     const Text(
-                      'Kamu belum memiliki produk untuk ditawarkan.',
+                      'Kamu belum memiliki produk barter yang tersedia.',
                       style: TextStyle(fontSize: 12.5, color: Colors.grey),
                     )
                   else
@@ -535,7 +541,8 @@ class _OfferCard extends StatelessWidget {
             ],
             if ((offer['proposer_tracking_number'] as String? ?? '').isNotEmpty)
               Text('Resi pengaju: ${offer['proposer_tracking_number']}'),
-            if ((offer['recipient_tracking_number'] as String? ?? '').isNotEmpty)
+            if ((offer['recipient_tracking_number'] as String? ?? '')
+                .isNotEmpty)
               Text('Resi penerima: ${offer['recipient_tracking_number']}'),
             const SizedBox(height: 8),
             Row(
