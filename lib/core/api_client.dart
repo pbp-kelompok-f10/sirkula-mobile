@@ -1,3 +1,4 @@
+//import 'dart:typed_data';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -46,6 +47,60 @@ class ApiClient extends ChangeNotifier {
   Future<dynamic> patch(String path, Map<String, dynamic> data) =>
       _request('PATCH', path, data);
 
+  Future<dynamic> uploadAvatar(Uint8List bytes, String filename) async {
+  final uri = Uri.parse('$baseUrl/api/v1/accounts/profile/');
+
+  final request = http.MultipartRequest('PATCH', uri);
+
+  request.headers.addAll({
+    'Accept': 'application/json',
+    if (_token != null) 'Authorization': 'Token $_token',
+  });
+
+  request.files.add(
+    http.MultipartFile.fromBytes(
+      'avatar',
+      bytes,
+      filename: filename,
+    ),
+  );
+
+  try {
+    final streamedResponse = await request.send().timeout(
+      const Duration(seconds: 30),
+    );
+
+    final response = await http.Response.fromStream(streamedResponse);
+
+    dynamic body;
+    if (response.body.isNotEmpty) {
+      body = jsonDecode(utf8.decode(response.bodyBytes));
+    }
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      String message = 'Gagal mengunggah avatar (${response.statusCode}).';
+
+      if (body is Map) {
+        if (body['avatar'] != null) {
+          message = body['avatar'].toString();
+        } else if (body['detail'] != null) {
+          message = body['detail'].toString();
+        }
+      }
+
+      throw ApiException(message, statusCode: response.statusCode);
+    }
+
+    return body;
+  } on ApiException {
+    rethrow;
+  } catch (_) {
+    throw const ApiException(
+      'Tidak dapat mengunggah avatar. Periksa koneksi dan coba lagi.',
+    );
+  }
+  }
+
   Future<dynamic> _request(
     String method,
     String path, [
@@ -85,9 +140,20 @@ class ApiClient extends ChangeNotifier {
       }
     }
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      final message = body is Map && body['detail'] != null
-          ? body['detail'].toString()
-          : 'Permintaan gagal (${response.statusCode}).';
+      String message;
+
+      if (body is Map && body['detail'] != null) {
+        message = body['detail'].toString();
+      } else if (method == 'POST' &&
+          path == 'accounts/login/' &&
+          response.statusCode == 400) {
+        message = 'Email atau kata sandi tidak valid.';
+      } else if (response.statusCode == 401 || response.statusCode == 403) {
+        message = 'Kamu tidak memiliki akses. Silakan login kembali.';
+      } else {
+        message = 'Permintaan gagal (${response.statusCode}).';
+      }
+
       throw ApiException(message, statusCode: response.statusCode);
     }
     return body;
