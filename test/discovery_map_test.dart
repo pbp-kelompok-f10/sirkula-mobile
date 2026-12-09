@@ -3,7 +3,10 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sirkula_mobile/core/api_client.dart';
 import 'package:sirkula_mobile/features/discovery/discovery_map_canvas.dart';
+import 'package:sirkula_mobile/features/discovery/discovery_models.dart';
 import 'package:sirkula_mobile/features/discovery/discovery_page.dart';
+import 'package:sirkula_mobile/features/discovery/discovery_sheets.dart';
+import 'package:sirkula_mobile/features/marketplace/marketplace_page.dart';
 
 class MockDiscoveryApiClient extends ApiClient {
   MockDiscoveryApiClient({this.authenticated = false});
@@ -186,6 +189,8 @@ class MockDiscoveryApiClient extends ApiClient {
 }
 
 void main() {
+  listingSheetTests();
+
   testWidgets('renders discovery map stores, listings, and quick filters', (
     tester,
   ) async {
@@ -620,5 +625,64 @@ void main() {
       expect(nearby['lon'], '106.822000');
       expect(nearby['label'], 'Kos');
     });
+  });
+}
+
+class _ListingSheetApi extends ApiClient {
+  final paths = <String>[];
+
+  @override
+  Future<dynamic> get(String path) async {
+    paths.add(path);
+    return <dynamic>[];
+  }
+}
+
+void listingSheetTests() {
+  testWidgets('listing detail links to matching Marketplace products', (
+    tester,
+  ) async {
+    final api = _ListingSheetApi();
+    addTearDown(api.dispose);
+    const listing = MapListing(
+      id: 1,
+      title: 'Jaket Denim',
+      slug: 'jaket-denim',
+      description: '',
+      listingType: 'thrift',
+      listingTypeLabel: 'Thrift',
+      price: 50000,
+      imageUrl: '',
+      latitude: -6.2,
+      longitude: 106.8,
+      distanceKm: 1.2,
+      storeId: 3,
+      storeName: 'Toko Sirkula',
+      storeSlug: 'toko',
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () =>
+                  showListingDetailSheet(context, api: api, listing: listing),
+              child: const Text('buka'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('buka'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cari di Marketplace'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(MarketplacePage), findsOneWidget);
+    expect(
+      api.paths.any((p) => p.contains('q=Jaket')),
+      isTrue,
+      reason: '${api.paths}',
+    );
   });
 }

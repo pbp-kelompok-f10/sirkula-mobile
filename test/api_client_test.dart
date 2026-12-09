@@ -65,10 +65,7 @@ void main() {
           paths.add(request.url.path);
           if (request.url.path.endsWith('/accounts/oauth/google/')) {
             expect(jsonDecode(request.body), {'id_token': 'google-id-token'});
-            return http.Response(
-              '{"token":"oauth-token","created":true}',
-              201,
-            );
+            return http.Response('{"token":"oauth-token","created":true}', 201);
           }
           expect(request.headers['Authorization'], 'Token oauth-token');
           return http.Response('{"display_name":"Budi"}', 200);
@@ -87,6 +84,71 @@ void main() {
       ]);
     },
   );
+  for (final failure in <String>['401', 'offline']) {
+    test('logout clears the local session even when the server fails '
+        '($failure)', () async {
+      FlutterSecureStorage.setMockInitialValues({
+        'auth_token': 'stale-token',
+        'session_id': 'old-session',
+      });
+      const storage = FlutterSecureStorage();
+      final client = ApiClient(
+        baseUrl: 'https://api.example.test',
+        client: MockClient((request) async {
+          if (failure == 'offline') {
+            throw http.ClientException('Tidak ada koneksi');
+          }
+          return http.Response('{"detail":"Token tidak valid."}', 401);
+        }),
+      );
+      addTearDown(client.dispose);
+      await client.restoreSession();
+      expect(client.isAuthenticated, isTrue);
+
+      await client.logout();
+
+      expect(client.isAuthenticated, isFalse);
+      expect(await storage.read(key: 'auth_token'), isNull);
+      expect(await storage.read(key: 'session_id'), isNull);
+    });
+  }
+
+  test('login without remember keeps the token only in memory', () async {
+    FlutterSecureStorage.setMockInitialValues({'auth_token': 'old-token'});
+    const storage = FlutterSecureStorage();
+    final client = ApiClient(
+      baseUrl: 'https://api.example.test',
+      client: MockClient(
+        (request) async => http.Response('{"token":"fresh-token"}', 200),
+      ),
+    );
+    addTearDown(client.dispose);
+
+    await client.login('user@example.com', 'secret', remember: false);
+
+    expect(client.isAuthenticated, isTrue);
+    expect(await storage.read(key: 'auth_token'), isNull);
+  });
+
+  test('currentUsername reads the profile once per session', () async {
+    FlutterSecureStorage.setMockInitialValues({'auth_token': 'token'});
+    var calls = 0;
+    final client = ApiClient(
+      baseUrl: 'https://api.example.test',
+      client: MockClient((request) async {
+        calls++;
+        expect(request.url.path, '/api/v1/accounts/profile/');
+        return http.Response('{"username":"penjual"}', 200);
+      }),
+    );
+    addTearDown(client.dispose);
+    expect(await client.currentUsername(), isNull);
+    await client.restoreSession();
+    expect(await client.currentUsername(), 'penjual');
+    expect(await client.currentUsername(), 'penjual');
+    expect(calls, 1);
+  });
+
   test(
     'requests private photos only from the API with token and blocks redirects',
     () async {
@@ -303,6 +365,27 @@ void main() {
       ]);
     },
   );
+
+  test('selected matching sends the wardrobe item instead of a mode', () async {
+    FlutterSecureStorage.setMockInitialValues({'auth_token': 'test-token'});
+    Map? sent;
+    final api = ApiClient(
+      client: MockClient((request) async {
+        expect(request.url.path, '/api/v1/outfits/matches/');
+        sent = jsonDecode(request.body) as Map;
+        return http.Response('{}', 200);
+      }),
+    );
+    addTearDown(api.dispose);
+    await api.restoreSession();
+    await api.matchOutfit(
+      prompt: 'Pasangan untuk Kemeja',
+      requestKey: '84450fa9-06ee-4818-be3d-e35eddd1094b',
+      itemId: 12,
+    );
+    expect(sent?['item'], 12);
+    expect(sent?.containsKey('recommendation'), isFalse);
+  });
 
   test('supports PUT, PATCH, DELETE, and multipart requests', () async {
     FlutterSecureStorage.setMockInitialValues({'auth_token': 'tok-123'});

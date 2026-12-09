@@ -21,6 +21,9 @@ class _BarteringPageState extends State<BarteringPage> {
   late bool _authenticated;
   int _request = 0;
 
+  /// Filter penawaran: '' (semua), `incoming`, atau `outgoing`.
+  String _direction = '';
+
   @override
   void initState() {
     super.initState();
@@ -75,7 +78,11 @@ class _BarteringPageState extends State<BarteringPage> {
     });
     try {
       final responses = await Future.wait([
-        widget.api.get('bartering/offers/'),
+        widget.api.get(
+          _direction.isEmpty
+              ? 'bartering/offers/'
+              : 'bartering/offers/?direction=$_direction',
+        ),
         widget.api.get('bartering/transactions/'),
       ]);
       final offers = _list(responses[0]);
@@ -132,7 +139,9 @@ class _BarteringPageState extends State<BarteringPage> {
         description: '$_error',
         onRetry: _load,
       );
-    } else if ((_offers?.isEmpty ?? true) && (_transactions?.isEmpty ?? true)) {
+    } else if (_direction.isEmpty &&
+        (_offers?.isEmpty ?? true) &&
+        (_transactions?.isEmpty ?? true)) {
       content = const _Message(
         icon: Icons.swap_horiz,
         title: 'Belum ada barter',
@@ -153,10 +162,34 @@ class _BarteringPageState extends State<BarteringPage> {
               ),
             ),
             const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              children: [
+                for (final (value, label) in const [
+                  ('', 'Semua'),
+                  ('incoming', 'Masuk'),
+                  ('outgoing', 'Keluar'),
+                ])
+                  ChoiceChip(
+                    label: Text(label),
+                    selected: _direction == value,
+                    onSelected: (_) {
+                      if (_direction == value) return;
+                      setState(() => _direction = value);
+                      _load();
+                    },
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
             if (_offers!.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 12),
-                child: Text('Belum ada penawaran barter.'),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Text(switch (_direction) {
+                  'incoming' => 'Belum ada penawaran masuk.',
+                  'outgoing' => 'Belum ada penawaran keluar.',
+                  _ => 'Belum ada penawaran barter.',
+                }),
               ),
             for (final offer in _offers!)
               _OfferCard(
@@ -491,6 +524,9 @@ class _OfferCard extends StatelessWidget {
   final Map<String, dynamic> offer;
   final VoidCallback onTap;
 
+  static String _name(dynamic name, dynamic id) =>
+      name is String && name.isNotEmpty ? name : '#$id';
+
   @override
   Widget build(BuildContext context) => Card(
     color: Colors.white,
@@ -533,8 +569,20 @@ class _OfferCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 8),
-            Text('Produk ditawarkan: #${offer['offered_product']}'),
-            Text('Produk diminta: #${offer['requested_product']}'),
+            Text(
+              'Produk ditawarkan: '
+              '${_name(offer['offered_product_name'], offer['offered_product'])}',
+            ),
+            Text(
+              'Produk diminta: '
+              '${_name(offer['requested_product_name'], offer['requested_product'])}',
+            ),
+            if (offer['proposer_username'] case final String from
+                when from.isNotEmpty)
+              Text(
+                'Dari @$from ke @${offer['recipient_username'] ?? '-'}',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
             if ((offer['message'] as String? ?? '').isNotEmpty) ...[
               const SizedBox(height: 8),
               Text('Pesan: ${offer['message']}'),

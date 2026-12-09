@@ -149,6 +149,15 @@ class _MarketplacePageState extends State<MarketplacePage> {
                     children: [
                       Row(
                         children: [
+                          if (Navigator.of(context).canPop()) ...[
+                            IconButton(
+                              tooltip: 'Kembali',
+                              onPressed: () => Navigator.of(context).maybePop(),
+                              icon: const Icon(Icons.arrow_back),
+                              color: MarketplacePalette.heading,
+                            ),
+                            const SizedBox(width: 4),
+                          ],
                           const Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 class BarterMouPage extends StatefulWidget {
   const BarterMouPage({
@@ -43,9 +44,14 @@ class _BarterMouPageState extends State<BarterMouPage> {
       appBar: AppBar(
         backgroundColor: const Color(0xFF1A3C2B),
         foregroundColor: Colors.white,
+        systemOverlayStyle: SystemUiOverlayStyle.light,
         title: const Text(
           'Surat Kesepakatan Barter (MoU)',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+            color: Colors.white,
+          ),
         ),
       ),
       body: Column(

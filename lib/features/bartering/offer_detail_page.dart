@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:sirkula_mobile/core/api_client.dart';
 
 import 'barter_mou_page.dart';
@@ -181,12 +182,17 @@ class _OfferDetailPageState extends State<OfferDetailPage> {
       appBar: AppBar(
         backgroundColor: const Color(0xFF1A3C2B),
         foregroundColor: Colors.white,
+        systemOverlayStyle: SystemUiOverlayStyle.light,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               'Penawaran Barter #${widget.offerId}',
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: Colors.white,
+              ),
             ),
             if (offer != null)
               Text(

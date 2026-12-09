@@ -60,7 +60,11 @@ class _LoginPageState extends State<LoginPage> {
     if (!_formKey.currentState!.validate()) return;
     setState(() { _busy = true; _error = null; });
     try {
-      await widget.api.login(_email.text.trim(), _password.text);
+      await widget.api.login(
+        _email.text.trim(),
+        _password.text,
+        remember: _remember,
+      );
       if (!mounted) return;
       Navigator.of(context).popUntil((route) => route.isFirst);
     } on ApiException catch (e) {

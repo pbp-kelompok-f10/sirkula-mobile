@@ -288,7 +288,6 @@ class _CartPageState extends State<CartPage> {
           for (final group in groups.values) ...[
             SellerGroup(
               seller: _sellerName(group.first.product),
-              onChat: () => _showMessage('Fitur chat belum tersedia.'),
               children: [
                 for (final entry in group)
                   CartItemTile(

@@ -10,6 +10,7 @@ class MockMarketplaceApiClient extends ApiClient {
   MockMarketplaceApiClient({this.authenticated = true});
 
   bool authenticated;
+  String? username;
   bool failCatalog = false;
   bool failSave = false;
   bool failUpload = false;
@@ -64,6 +65,9 @@ class MockMarketplaceApiClient extends ApiClient {
   @override
   Future<dynamic> get(String path) async {
     requestedPaths.add(path);
+    if (path == 'accounts/profile/') {
+      return username == null ? <String, dynamic>{} : {'username': username};
+    }
     if (failCatalog && path.startsWith('marketplace/products/')) {
       throw const ApiException('Server mati');
     }
@@ -248,7 +252,7 @@ void main() {
       expect(find.text('Rp 150.000'), findsWidgets);
       expect(find.text('zayyan'), findsOneWidget);
 
-      await tester.tap(find.text('Masukkan Keranjang'));
+      await tester.tap(find.text('+ Keranjang'));
       await tester.pumpAndSettle();
       expect(api.requestedPaths, contains('POST:transactions/cart/items/1/'));
     },

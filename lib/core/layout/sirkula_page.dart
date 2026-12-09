@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../theme/sirkula_colors.dart';
 import '../theme/sirkula_theme.dart';
@@ -42,31 +43,34 @@ class SirkulaPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: backgroundColor,
-      body: Column(
-        children: [
-          ?header,
-          if (header != null && showHeaderDivider) const Divider(),
-          Expanded(
-            child: padBody
-                ? Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: SirkulaSpacing.page,
-                    ),
-                    child: body,
-                  )
-                : body,
-          ),
-          if (bottom != null)
-            SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.all(SirkulaSpacing.page),
-                child: bottom,
-              ),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: sirkulaStatusBarStyle,
+      child: Scaffold(
+        backgroundColor: backgroundColor,
+        body: Column(
+          children: [
+            ?header,
+            if (header != null && showHeaderDivider) const Divider(),
+            Expanded(
+              child: padBody
+                  ? Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: SirkulaSpacing.page,
+                      ),
+                      child: body,
+                    )
+                  : body,
             ),
-        ],
+            if (bottom != null)
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.all(SirkulaSpacing.page),
+                  child: bottom,
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

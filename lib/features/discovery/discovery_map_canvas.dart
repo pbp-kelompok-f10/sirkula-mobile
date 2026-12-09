@@ -73,8 +73,7 @@ class DiscoveryMapCanvas extends StatelessWidget {
             children: [
               if (showTiles)
                 TileLayer(
-                  urlTemplate: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',
-                  subdomains: const ['a', 'b', 'c', 'd'],
+                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                   userAgentPackageName: 'com.sirkula.mobile',
                 ),
               CircleLayer(

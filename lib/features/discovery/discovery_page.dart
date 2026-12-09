@@ -35,7 +35,6 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
   String _query = '';
   double _radiusKm = 3;
   int? _selectedStoreId;
-  final Set<int> _favoriteListingIds = <int>{};
   bool _loading = true;
   bool _loadingSavedPlaces = false;
   String? _statusMessage;
@@ -957,7 +956,6 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
             itemCount: listings.length,
             itemBuilder: (context, index) {
               final item = listings[index];
-              final isFav = _favoriteListingIds.contains(item.id);
               return Material(
                 color: Colors.white,
                 shape: RoundedRectangleBorder(
@@ -989,36 +987,6 @@ class _DiscoveryPageState extends State<DiscoveryPage> {
                               )
                             else
                               _listingPlaceholder(),
-                            Positioned(
-                              top: 8,
-                              right: 8,
-                              child: Material(
-                                color: Colors.white.withValues(alpha: 0.9),
-                                shape: const CircleBorder(),
-                                child: InkWell(
-                                  customBorder: const CircleBorder(),
-                                  onTap: () {
-                                    setState(() {
-                                      if (isFav) {
-                                        _favoriteListingIds.remove(item.id);
-                                      } else {
-                                        _favoriteListingIds.add(item.id);
-                                      }
-                                    });
-                                  },
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(6),
-                                    child: Icon(
-                                      isFav
-                                          ? Icons.favorite
-                                          : Icons.favorite_border,
-                                      size: 16,
-                                      color: DiscoveryPalette.primary,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
                           ],
                         ),
                       ),

@@ -129,6 +129,23 @@ class _WardrobeApi extends ApiClient {
   }
 
   @override
+  Future<dynamic> patch(String path, Map<String, dynamic> data) async {
+    final id = int.parse(path.split('/')[2]);
+    categories.firstWhere((c) => c['id'] == id)['name'] =
+        data['name'] as String;
+    requestedPaths.add('PATCH:$path');
+    return {'id': id, 'name': data['name']};
+  }
+
+  @override
+  Future<dynamic> delete(String path) async {
+    final id = int.parse(path.split('/')[2]);
+    categories.removeWhere((c) => c['id'] == id);
+    requestedPaths.add('DELETE:$path');
+    return null;
+  }
+
+  @override
   Future<Uint8List> getWardrobePhoto(int photoId) async {
     requestedPhotos.add(photoId);
     throw const ApiException('Foto tidak tersedia.', statusCode: 404);
@@ -277,6 +294,45 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Rekomendasi Outfit'), findsOneWidget);
     expect(api.requestedPaths, contains('outfits/conversations/'));
+  });
+
+  testWidgets('renames and deletes a category', (tester) async {
+    final api = _WardrobeApi();
+    addTearDown(api.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: WardrobePage(api: api)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Kelola kategori'), findsNothing);
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Kemeja'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Kelola kategori'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ubah nama'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ubah kategori'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'Kemeja Flanel');
+    await tester.tap(find.text('Simpan kategori'));
+    await tester.pumpAndSettle();
+    expect(api.requestedPaths, contains('PATCH:wardrobe/categories/3/'));
+    expect(
+      find.widgetWithText(OutlinedButton, 'Kemeja Flanel'),
+      findsOneWidget,
+    );
+
+    await tester.longPress(
+      find.widgetWithText(OutlinedButton, 'Kemeja Flanel'),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hapus kategori'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Hapus'));
+    await tester.pumpAndSettle();
+    expect(api.requestedPaths, contains('DELETE:wardrobe/categories/3/'));
+    expect(find.widgetWithText(OutlinedButton, 'Kemeja Flanel'), findsNothing);
   });
 
   testWidgets('validates, previews and submits active clothing at phone size', (

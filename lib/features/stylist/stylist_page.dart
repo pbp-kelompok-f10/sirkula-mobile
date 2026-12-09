@@ -13,17 +13,24 @@ const _cream = Color(0xfffafbf2);
 const _lime = Color(0xffe0f58c);
 
 class StylistPage extends StatefulWidget {
-  const StylistPage({super.key, required this.api, this.routeTitle});
+  const StylistPage({
+    super.key,
+    required this.api,
+    this.routeTitle,
+    this.selectedItem,
+  });
 
   final ApiClient api;
   final String? routeTitle;
+
+  /// Diisi dari detail Lemari: langsung mencari pasangan untuk pakaian ini.
+  final ({int id, String name})? selectedItem;
 
   @override
   State<StylistPage> createState() => _StylistPageState();
 }
 
 class _StylistPageState extends State<StylistPage> {
-  final _prompt = TextEditingController();
   late int _session;
   int _operation = 0;
   int _historyLoad = 0;
@@ -43,6 +50,11 @@ class _StylistPageState extends State<StylistPage> {
     _session = widget.api.sessionRevision;
     widget.api.addListener(_sessionChanged);
     _refreshLanding();
+    if (widget.selectedItem != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _match(mode: 'selected');
+      });
+    }
   }
 
   @override
@@ -69,7 +81,6 @@ class _StylistPageState extends State<StylistPage> {
     _current = null;
     _lastRequest = null;
     _requestKey = null;
-    _prompt.clear();
   }
 
   void _sessionChanged() {
@@ -194,20 +205,22 @@ class _StylistPageState extends State<StylistPage> {
           : [result, ..._history.where((item) => item.id != result.id)];
       _lastRequest = null;
       _requestKey = null;
-      _prompt.clear();
     });
   }
 
-  Future<void> _match({String? mode}) async {
+  Future<void> _match({required String mode}) async {
     final api = widget.api;
     if (_working || !api.isAuthenticated) return;
-    final text = mode == 'random'
-        ? 'Acak outfit'
-        : mode == 'best'
-        ? 'Outfit terbaik'
-        : _prompt.text.trim();
-    if (text.isEmpty) return;
-    final selected = _current;
+    // Teks ini juga menjadi judul riwayat.
+    final item = mode == 'selected' ? widget.selectedItem : null;
+    if (mode == 'selected' && item == null) return;
+    final text = switch (mode) {
+      'random' => 'Acak outfit',
+      'selected' => 'Pasangan untuk ${item!.name}',
+      _ => 'Outfit terbaik',
+    };
+    // Mode "selected" selalu membuka hasil baru, bukan lanjutan percakapan.
+    final selected = item == null ? _current : null;
     final request = (
       prompt: text,
       mode: mode,
@@ -229,7 +242,8 @@ class _StylistPageState extends State<StylistPage> {
       final row = await api.matchOutfit(
         prompt: text,
         requestKey: _requestKey!,
-        recommendation: mode,
+        recommendation: item == null ? mode : null,
+        itemId: item?.id,
         conversationId: selected?.id,
         version: selected?.version,
       );
@@ -280,7 +294,6 @@ class _StylistPageState extends State<StylistPage> {
       _error = null;
       _lastRequest = null;
       _requestKey = null;
-      _prompt.clear();
     });
   }
 
@@ -305,7 +318,6 @@ class _StylistPageState extends State<StylistPage> {
   @override
   void dispose() {
     widget.api.removeListener(_sessionChanged);
-    _prompt.dispose();
     super.dispose();
   }
 
@@ -405,13 +417,28 @@ class _StylistPageState extends State<StylistPage> {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                const SizedBox(height: 10),
-                _promptField(),
+                const SizedBox(height: 8),
+                const Text(
+                  _requirementHint,
+                  style: TextStyle(color: Colors.white, fontSize: 13),
+                ),
               ],
             ),
           ),
         ),
         ..._operationFeedback(),
+        if (widget.selectedItem case final item?) ...[
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: _working ? null : () => _match(mode: 'selected'),
+              style: FilledButton.styleFrom(backgroundColor: _green),
+              icon: const Icon(Icons.join_inner, size: 18),
+              label: Text('Cari pasangan untuk ${item.name}'),
+            ),
+          ),
+        ],
         const SizedBox(height: 18),
         const _SectionTitle('Rekomendasi Outfit'),
         const SizedBox(height: 8),
@@ -542,7 +569,7 @@ class _StylistPageState extends State<StylistPage> {
       ),
       Padding(
         padding: const EdgeInsets.fromLTRB(20, 6, 20, 10),
-        child: _promptField(),
+        child: _modeButtons(),
       ),
     ],
   );
@@ -566,28 +593,33 @@ class _StylistPageState extends State<StylistPage> {
       ),
   ];
 
-  Widget _promptField() => TextField(
-    controller: _prompt,
-    enabled: !_working,
-    maxLength: 500,
-    textInputAction: TextInputAction.send,
-    onSubmitted: (_) => _match(),
-    decoration: InputDecoration(
-      filled: true,
-      fillColor: Colors.white,
-      counterText: '',
-      hintText: 'Misalnya outfit untuk kuliah',
-      semanticCounterText: '',
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
-      suffixIcon: IconButton(
-        tooltip: 'Cari kombinasi',
-        onPressed: _working ? null : () => _match(),
-        color: _green,
-        icon: const Icon(Icons.send_outlined),
+  /// Dua mode yang benar-benar didukung AI: tidak ada prompt bebas.
+  Widget _modeButtons() => Row(
+    children: [
+      Expanded(
+        child: FilledButton.icon(
+          onPressed: _working ? null : () => _match(mode: 'best'),
+          style: FilledButton.styleFrom(backgroundColor: _green),
+          icon: const Icon(Icons.checkroom_outlined, size: 18),
+          label: const Text('Outfit terbaik'),
+        ),
       ),
-    ),
+      const SizedBox(width: 10),
+      Expanded(
+        child: OutlinedButton.icon(
+          onPressed: _working ? null : () => _match(mode: 'random'),
+          icon: const Icon(Icons.shuffle, size: 18),
+          label: const Text('Acak outfit'),
+        ),
+      ),
+    ],
   );
 }
+
+const _requirementHint =
+    'AI memadukan foto di Lemari Virtual: minimal 1 atasan (Kaos/Kemeja/'
+    'Outer) dan 1 Celana aktif yang berfoto. Pilih Outfit terbaik atau Acak '
+    'outfit di bawah.';
 
 class _SectionTitle extends StatelessWidget {
   const _SectionTitle(this.text);

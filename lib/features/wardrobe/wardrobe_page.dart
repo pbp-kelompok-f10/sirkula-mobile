@@ -130,7 +130,7 @@ class _WardrobePageState extends State<WardrobePage> {
     }
   }
 
-  Future<void> _addCategory() async {
+  Future<void> _addCategory([WardrobeCategory? existing]) async {
     final api = widget.api;
     final revision = _sessionRevision;
     final saved = await showModalBottomSheet<bool>(
@@ -138,12 +138,90 @@ class _WardrobePageState extends State<WardrobePage> {
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,
-      builder: (context) => _AddCategorySheet(api: api),
+      builder: (context) => _AddCategorySheet(api: api, existing: existing),
     );
     if (mounted &&
         identical(api, widget.api) &&
         revision == _sessionRevision &&
         saved == true) {
+      await _load();
+    }
+  }
+
+  Future<void> _manageCategory(WardrobeCategory category) async {
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              title: Text(
+                category.name,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: _green,
+                ),
+              ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.edit_outlined),
+              title: const Text('Ubah nama'),
+              onTap: () => Navigator.of(context).pop('edit'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.delete_outline),
+              title: const Text('Hapus kategori'),
+              onTap: () => Navigator.of(context).pop('delete'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (action == 'edit') return _addCategory(category);
+    if (action != 'delete') return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Hapus kategori?'),
+        content: Text(
+          'Kategori "${category.name}" dihapus. Pakaian di dalamnya tetap '
+          'ada tanpa kategori.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final api = widget.api;
+    final revision = _sessionRevision;
+    try {
+      await api.delete('wardrobe/categories/${category.id}/');
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            error is ApiException
+                ? error.message
+                : 'Kategori tidak dapat dihapus.',
+          ),
+        ),
+      );
+      return;
+    }
+    if (mounted && identical(api, widget.api) && revision == _sessionRevision) {
+      if (_categoryId == category.id) setState(() => _categoryId = null);
       await _load();
     }
   }
@@ -180,11 +258,16 @@ class _WardrobePageState extends State<WardrobePage> {
     await _load();
   }
 
-  void _openStylist() {
+  void _openStylist([WardrobeItem? item]) {
     Navigator.of(context).push<void>(
       MaterialPageRoute(
-        builder: (context) =>
-            StylistPage(api: widget.api, routeTitle: 'Mix and Match'),
+        builder: (context) => StylistPage(
+          api: widget.api,
+          routeTitle: 'Mix and Match',
+          selectedItem: item == null
+              ? null
+              : (id: item.id, name: item.displayName),
+        ),
       ),
     );
   }
@@ -349,6 +432,16 @@ class _WardrobePageState extends State<WardrobePage> {
                                         }),
                                   child: const Text('Edit'),
                                 ),
+                                OutlinedButton.icon(
+                                  onPressed: busy
+                                      ? null
+                                      : () {
+                                          Navigator.of(context).pop();
+                                          _openStylist(current);
+                                        },
+                                  icon: const Icon(Icons.join_inner, size: 18),
+                                  label: const Text('Cari pasangan'),
+                                ),
                                 FilledButton(
                                   style: FilledButton.styleFrom(
                                     backgroundColor: Theme.of(context)
@@ -505,6 +598,7 @@ class _WardrobePageState extends State<WardrobePage> {
                             selected: _categoryId,
                             onSelect: (id) => setState(() => _categoryId = id),
                             onAdd: _loaded ? _addCategory : null,
+                            onManage: _loaded ? _manageCategory : null,
                           ),
                         ],
                         const SizedBox(height: 12),

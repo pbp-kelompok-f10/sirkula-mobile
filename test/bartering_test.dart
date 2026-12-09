@@ -92,6 +92,18 @@ class FakeBarterApi extends ApiClient {
     switch (path) {
       case 'bartering/offers/':
         return offers;
+      case 'bartering/offers/?direction=incoming':
+        return <dynamic>[];
+      case 'bartering/offers/?direction=outgoing':
+        return [
+          {
+            ...offers.first,
+            'offered_product_name': 'Jaket Saya',
+            'requested_product_name': 'Sepatu Target',
+            'proposer_username': 'saya',
+            'recipient_username': 'teman',
+          },
+        ];
       case 'bartering/transactions/':
         return transactions;
       case 'bartering/offers/5/':
@@ -186,6 +198,22 @@ void main() {
       expect(find.text('Produk ditawarkan: #1'), findsOneWidget);
       expect(find.text('Transaksi barter'), findsOneWidget);
       expect(find.text('Transaksi #9'), findsOneWidget);
+    });
+
+    testWidgets('filters incoming/outgoing offers and shows names', (
+      tester,
+    ) async {
+      await _pump(tester, BarteringPage(api: api));
+
+      await _tap(tester, 'Masuk');
+      expect(api.gets, contains('bartering/offers/?direction=incoming'));
+      expect(find.text('Belum ada penawaran masuk.'), findsOneWidget);
+
+      await _tap(tester, 'Keluar');
+      expect(api.gets, contains('bartering/offers/?direction=outgoing'));
+      expect(find.text('Produk ditawarkan: Jaket Saya'), findsOneWidget);
+      expect(find.text('Produk diminta: Sepatu Target'), findsOneWidget);
+      expect(find.text('Dari @saya ke @teman'), findsOneWidget);
     });
 
     testWidgets('shows an empty state when there is nothing yet', (
