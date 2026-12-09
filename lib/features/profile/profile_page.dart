@@ -1157,7 +1157,6 @@ Widget _profileMenuRow(
   String title,
 ) {
   const darkGreen = Color(0xFF204D38);
-  const borderColor = Color(0xFFDCE8DE);
 
   return SizedBox(
     height: 76,
@@ -1184,15 +1183,4 @@ Widget _profileMenuRow(
     ),
   );
 }
-
-
-  Widget _profileField(String label, String value) {
-    if (value.isEmpty) return const SizedBox.shrink();
-
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      title: Text(label),
-      subtitle: Text(value),
-    );
-  }
 }

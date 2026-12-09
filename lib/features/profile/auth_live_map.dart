@@ -85,7 +85,7 @@ class _AuthLiveMapState extends State<AuthLiveMap> {
                 ),
               ],
             ),
-            const SimpleAttributionWidget(source: Text('OpenStreetMap')),
+            SimpleAttributionLayer(builder: (_) => const Text('OpenStreetMap')),
           ],
         ),
       ),
