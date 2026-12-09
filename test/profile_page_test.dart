@@ -144,4 +144,15 @@ void main() {
     expect(api.logoutCalled, isTrue);
     expect(api.isAuthenticated, isFalse);
   });
+
+  testWidgets('asks guests to log in instead of loading a profile', (
+    tester,
+  ) async {
+    final guest = FakeProfileApi(authenticated: false);
+    addTearDown(guest.dispose);
+    await _pump(tester, guest);
+
+    expect(find.text('Masuk untuk melihat profil.'), findsOneWidget);
+    expect(guest.profileRequests, 0);
+  });
 }
