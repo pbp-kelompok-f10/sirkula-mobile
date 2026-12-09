@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sirkula_mobile/core/api_client.dart';
+import 'package:sirkula_mobile/features/discovery/discovery_map_canvas.dart';
 import 'package:sirkula_mobile/features/discovery/discovery_page.dart';
 
 class MockDiscoveryApiClient extends ApiClient {
@@ -8,6 +10,7 @@ class MockDiscoveryApiClient extends ApiClient {
 
   bool authenticated;
   bool failLocations = false;
+  bool failReverseGeocode = false;
   final List<String> requestedPaths = <String>[];
   final List<Map<String, dynamic>> savedPlaces = <Map<String, dynamic>>[];
   int _nextSavedId = 1;
@@ -53,6 +56,7 @@ class MockDiscoveryApiClient extends ApiClient {
       };
     }
     if (path.startsWith('marketplace/map/reverse-geocode/')) {
+      if (failReverseGeocode) throw const ApiException('Layanan lokasi mati');
       return {
         'result': {'label': 'Menteng, Jakarta Pusat'},
       };
@@ -448,5 +452,168 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Rumah'), findsNothing);
+  });
+
+  group('map interactions', () {
+    Finder inMap(Finder finder) =>
+        find.descendant(of: find.byType(DiscoveryMapCanvas), matching: finder);
+
+    double zoom(WidgetTester tester) =>
+        MapCamera.of(tester.element(find.byType(MarkerLayer))).zoom;
+
+    Future<void> tapMap(WidgetTester tester) async {
+      // Titik kosong di kiri peta, jauh dari marker dan tombol kontrol.
+      await tester.tapAt(
+        tester.getTopLeft(find.byType(FlutterMap)) + const Offset(60, 150),
+      );
+      // flutter_map menunggu kemungkinan ketukan ganda sebelum onTap.
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pumpAndSettle();
+    }
+
+    Iterable<String> nearbyPaths(MockDiscoveryApiClient api) => api
+        .requestedPaths
+        .where((p) => p.startsWith('marketplace/map/nearby/'));
+
+    testWidgets('tapping the map reverse geocodes and searches there', (
+      tester,
+    ) async {
+      final api = await pumpPage(tester);
+      api.requestedPaths.clear();
+
+      await tapMap(tester);
+
+      final reverse = api.requestedPaths.singleWhere(
+        (p) => p.startsWith('marketplace/map/reverse-geocode/'),
+      );
+      final query = Uri.parse('https://x/$reverse').queryParameters;
+      final lat = double.parse(query['lat']!);
+      final lon = double.parse(query['lon']!);
+      // Titik di kiri atas pusat: lintang lebih utara, bujur lebih barat.
+      expect(lat, greaterThan(-6.19));
+      expect(lon, lessThan(106.83));
+
+      final nearby = Uri.parse('https://x/${nearbyPaths(api).single}')
+          .queryParameters;
+      expect(nearby['lat'], query['lat']);
+      expect(nearby['lon'], query['lon']);
+      expect(nearby['label'], 'Menteng, Jakarta Pusat');
+      expect(nearby.containsKey('location'), isFalse);
+      expect(find.textContaining('Menteng, Jakarta Pusat'), findsWidgets);
+    });
+
+    testWidgets('a failed reverse geocode still searches the tapped point', (
+      tester,
+    ) async {
+      final api = await pumpPage(
+        tester,
+        setUp: (a) => a.failReverseGeocode = true,
+      );
+      api.requestedPaths.clear();
+
+      await tapMap(tester);
+
+      final nearby = Uri.parse('https://x/${nearbyPaths(api).single}')
+          .queryParameters;
+      expect(nearby['label'], 'Lokasi dipilih');
+      expect(nearby['lat'], isNotNull);
+      expect(find.text('2 toko di sekitarmu'), findsOneWidget);
+    });
+
+    testWidgets('tapping a store marker selects it', (tester) async {
+      await pumpPage(tester);
+      Color? rankColor(String rank) =>
+          tester.widget<Text>(inMap(find.text(rank))).style?.color;
+
+      expect(rankColor('1'), Colors.white);
+      expect(rankColor('2'), DiscoveryPalette.primary);
+
+      await tester.tap(inMap(find.text('2')));
+      await tester.pumpAndSettle();
+
+      expect(rankColor('2'), Colors.white);
+      expect(rankColor('1'), DiscoveryPalette.primary);
+      expect(zoom(tester), 14);
+    });
+
+    testWidgets('zoom buttons change the map zoom within limits', (
+      tester,
+    ) async {
+      await pumpPage(tester);
+      final start = zoom(tester);
+
+      await tester.tap(find.byTooltip('Perbesar peta'));
+      await tester.pumpAndSettle();
+      expect(zoom(tester), start + 1);
+
+      await tester.tap(find.byTooltip('Perkecil peta'));
+      await tester.tap(find.byTooltip('Perkecil peta'));
+      await tester.pumpAndSettle();
+      expect(zoom(tester), start - 1);
+
+      for (var i = 0; i < 12; i++) {
+        await tester.tap(find.byTooltip('Perkecil peta'));
+      }
+      await tester.pumpAndSettle();
+      expect(zoom(tester), 4);
+    });
+
+    testWidgets('the locate button searches by approximate location', (
+      tester,
+    ) async {
+      final api = await pumpPage(tester);
+      api.requestedPaths.clear();
+
+      await tester.tap(find.byTooltip('Gunakan lokasi saya'));
+      await tester.pumpAndSettle();
+
+      final nearby = Uri.parse('https://x/${nearbyPaths(api).single}')
+          .queryParameters;
+      expect(nearby.keys, isNot(contains('lat')));
+      expect(nearby.keys, isNot(contains('location')));
+    });
+
+    testWidgets('saving the pin asks guests to log in', (tester) async {
+      await pumpPage(tester);
+
+      await tester.tap(
+        find.byTooltip('Login diperlukan untuk menyimpan tempat'),
+      );
+      await tester.pump();
+
+      expect(
+        find.text('Login diperlukan untuk menyimpan tempat.'),
+        findsOneWidget,
+      );
+      expect(find.text('Simpan tempat'), findsNothing);
+    });
+
+    testWidgets('tapping a saved place marker searches around it', (
+      tester,
+    ) async {
+      final api = await pumpPage(
+        tester,
+        authenticated: true,
+        setUp: (a) => a.savedPlaces.add({
+          'id': 7,
+          'name': 'Kos',
+          'address_label': 'Jl. Kober',
+          'notes': '',
+          // Dekat pusat agar marker ada di area peta yang terlihat.
+          'latitude': -6.185,
+          'longitude': 106.822,
+        }),
+      );
+      api.requestedPaths.clear();
+
+      await tester.tap(inMap(find.byIcon(Icons.bookmark)));
+      await tester.pumpAndSettle();
+
+      final nearby = Uri.parse('https://x/${nearbyPaths(api).single}')
+          .queryParameters;
+      expect(nearby['lat'], '-6.185000');
+      expect(nearby['lon'], '106.822000');
+      expect(nearby['label'], 'Kos');
+    });
   });
 }
