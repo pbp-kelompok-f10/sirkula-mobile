@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sirkula_mobile/core/api_client.dart';
+import 'package:sirkula_mobile/core/layout/layout.dart';
 import 'package:sirkula_mobile/main.dart';
 
 class FakeApiClient extends ApiClient {
@@ -17,34 +18,40 @@ class FakeApiClient extends ApiClient {
 }
 
 void main() {
-  testWidgets('drawer navigates between every module', (tester) async {
+  testWidgets('bottom navbar switches between every tab', (tester) async {
     final api = FakeApiClient();
     addTearDown(api.dispose);
     await tester.pumpWidget(MaterialApp(home: AppShell(api: api)));
     await tester.pumpAndSettle();
 
     expect(api.requestedPaths, contains('marketplace/products/'));
-    for (final label in [
-      'Discovery Map',
-      'Wardrobe',
-      'AI Stylist',
-      'Transaksi',
-      'Barter',
-      'Profil',
-      'Marketplace',
-    ]) {
-      final menu = find.byTooltip('Open navigation menu');
-      final brandedMenu = find.ancestor(
-        of: menu,
-        matching: find.byType(TextButton),
+    for (final label in ['Wardrobe', 'Barter', 'Thrift', 'Profile', 'Home']) {
+      await tester.tap(find.byTooltip(label));
+      await tester.pumpAndSettle();
+      final nav = tester.widget<SirkulaBottomNav>(
+        find.byType(SirkulaBottomNav),
       );
-      await tester.tap(brandedMenu.evaluate().isNotEmpty ? brandedMenu : menu);
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text(label).last);
-      await tester.tap(find.text(label).last);
-      await tester.pumpAndSettle();
-      expect(find.text(label), findsWidgets);
+      expect(nav.items[nav.currentIndex].label, label);
     }
+  });
+
+  testWidgets('home opens Discovery Map and Marketplace with a back button', (
+    tester,
+  ) async {
+    final api = FakeApiClient();
+    addTearDown(api.dispose);
+    await tester.pumpWidget(MaterialApp(home: AppShell(api: api)));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Discovery Map'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(SirkulaHeader, 'Discovery Map'), findsOneWidget);
     expect(api.requestedPaths, contains('marketplace/map/locations/'));
+
+    await tester.tap(find.byTooltip('Kembali'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Jelajahi sekarang'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(SirkulaHeader, 'Marketplace'), findsOneWidget);
   });
 }

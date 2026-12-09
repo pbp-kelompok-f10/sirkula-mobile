@@ -1,6 +1,29 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:sirkula_mobile/core/api_client.dart';
+import 'package:sirkula_mobile/core/components/components.dart';
 
+import 'cart_page.dart';
+import 'data/transactions_repository.dart';
+import 'order_detail_page.dart';
+import 'widgets/order_card.dart';
+import 'widgets/segment_tabs.dart';
+
+enum _Role { buyer, seller }
+
+const _roleLabels = {_Role.buyer: 'Pembelian', _Role.seller: 'Penjualan'};
+
+const _statusFilters = {
+  '': 'Semua',
+  'PENDING': 'Menunggu',
+  'CONFIRMED': 'Dikonfirmasi',
+  'SHIPPED': 'Dikirim',
+  'COMPLETED': 'Selesai',
+  'CANCELLED': 'Dibatalkan',
+};
+
+/// Tab "Thrift": pintasan ke Keranjang dan riwayat pesanan thrift, baik
+/// sebagai pembeli maupun penjual.
 class TransactionsPage extends StatefulWidget {
   const TransactionsPage({super.key, required this.api});
 
@@ -11,9 +34,12 @@ class TransactionsPage extends StatefulWidget {
 }
 
 class _TransactionsPageState extends State<TransactionsPage> {
-  List<dynamic>? _orders;
-  Object? _error;
+  late TransactionsRepository _repository = TransactionsRepository(widget.api);
+  List<Map<String, dynamic>> _orders = [];
+  _Role _role = _Role.buyer;
+  String _status = '';
   bool _loading = false;
+  Object? _error;
   late bool _authenticated;
   int _request = 0;
 
@@ -30,51 +56,9 @@ class _TransactionsPageState extends State<TransactionsPage> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.api != widget.api) {
       oldWidget.api.removeListener(_onApiChanged);
-      _request++;
-      _authenticated = widget.api.isAuthenticated;
       widget.api.addListener(_onApiChanged);
-      _orders = null;
-      _error = null;
-      _loading = false;
-      if (_authenticated) _load();
-    }
-  }
-
-  void _onApiChanged() {
-    final authenticated = widget.api.isAuthenticated;
-    if (authenticated == _authenticated) return;
-    setState(() {
-      _request++;
-      _authenticated = authenticated;
-      _orders = null;
-      _error = null;
-      _loading = false;
-    });
-    if (authenticated) _load();
-  }
-
-  Future<void> _load() async {
-    final request = ++_request;
-    final api = widget.api;
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      final response = await api.get('transactions/orders/');
-      final data = response is List ? response : (response as Map)['results'];
-      if (data is! List) {
-        throw const FormatException('Respons pesanan tidak valid');
-      }
-      if (!mounted || api != widget.api || request != _request) return;
-      setState(() => _orders = data);
-    } catch (error) {
-      if (!mounted || api != widget.api || request != _request) return;
-      setState(() => _error = error);
-    } finally {
-      if (mounted && api == widget.api && request == _request) {
-        setState(() => _loading = false);
-      }
+      _repository = TransactionsRepository(widget.api);
+      _onApiChanged(force: true);
     }
   }
 
@@ -84,146 +68,196 @@ class _TransactionsPageState extends State<TransactionsPage> {
     super.dispose();
   }
 
+  void _onApiChanged({bool force = false}) {
+    final authenticated = widget.api.isAuthenticated;
+    if (!force && authenticated == _authenticated) return;
+    setState(() {
+      _request++;
+      _authenticated = authenticated;
+      _orders = [];
+      _error = null;
+      _loading = false;
+    });
+    if (authenticated) _load();
+  }
+
+  Future<void> _load() async {
+    final request = ++_request;
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final orders = await _repository.fetchOrders(role: _role.name);
+      if (!mounted || request != _request) return;
+      setState(() {
+        _orders = orders;
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted || request != _request) return;
+      setState(() {
+        _error = error;
+        _loading = false;
+      });
+    }
+  }
+
+  void _selectRole(_Role role) {
+    if (role == _role) return;
+    setState(() {
+      _role = role;
+      _orders = [];
+    });
+    _load();
+  }
+
+  Future<void> _openCart() async {
+    await Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => CartPage(api: widget.api)));
+    if (mounted && _authenticated) _load();
+  }
+
+  Future<void> _openOrder(Map<String, dynamic> order) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => OrderDetailPage(
+          repository: _repository,
+          orderId: order['id'],
+          asSeller: _role == _Role.seller,
+        ),
+      ),
+    );
+    if (mounted) _load();
+  }
+
   @override
   Widget build(BuildContext context) {
-    Widget content;
     if (!_authenticated) {
-      content = const _Message(
+      return const EmptyView(
         icon: Icons.lock_outline,
-        title: 'Masuk untuk melihat pesanan',
-        description: 'Silakan masuk melalui halaman akun terlebih dahulu.',
-      );
-    } else if (_loading) {
-      content = const Center(child: CircularProgressIndicator());
-    } else if (_error != null) {
-      content = _Message(
-        icon: Icons.error_outline,
-        title: 'Pesanan tidak dapat dimuat',
-        description: '$_error',
-        onRetry: _load,
-      );
-    } else if (_orders == null || _orders!.isEmpty) {
-      content = const _Message(
-        icon: Icons.receipt_long_outlined,
-        title: 'Belum ada pesanan',
-        description:
-            'Pesanan pembelian dan penjualan Anda akan muncul di sini.',
-      );
-    } else {
-      content = RefreshIndicator(
-        onRefresh: _load,
-        child: ListView.builder(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(16),
-          itemCount: _orders!.length,
-          itemBuilder: (context, index) {
-            final order = Map<String, dynamic>.from(_orders![index] as Map);
-            final items = order['items'] as List? ?? [];
-            return Card(
-              margin: const EdgeInsets.only(bottom: 12),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            '${order['order_number']}',
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                        ),
-                        Chip(label: Text(_status('${order['status']}'))),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Text('${items.length} barang · Total Rp ${order['total']}'),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Pengiriman: ${order['shipping_method']} · Pembayaran: ${order['payment_status']}',
-                    ),
-                    if (order['created_at'] != null) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        'Dibuat: ${_date(order['created_at'])}',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ],
-                    if (items.isNotEmpty) ...[
-                      const Divider(height: 24),
-                      for (final item in items)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 4),
-                          child: Text(
-                            'Produk #${item['product']} · Rp ${item['price']}',
-                          ),
-                        ),
-                    ],
-                  ],
-                ),
-              ),
-            );
-          },
-        ),
+        message: 'Masuk dulu lewat tab Profile untuk melihat transaksimu.',
       );
     }
-    return Scaffold(body: content);
+    final orders = _status.isEmpty
+        ? _orders
+        : _orders.where((order) => order['status'] == _status).toList();
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(
+          SirkulaSpacing.page,
+          SirkulaSpacing.sm,
+          SirkulaSpacing.page,
+          SirkulaSpacing.xl,
+        ),
+        children: [
+          _CartShortcut(onTap: _openCart),
+          const SizedBox(height: SirkulaSpacing.lg),
+          const Text(
+            'Riwayat Transaksi',
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              color: SirkulaColors.primary,
+            ),
+          ),
+          const SizedBox(height: SirkulaSpacing.sm),
+          SegmentTabs<_Role>(
+            options: _roleLabels,
+            selected: _role,
+            onSelected: _selectRole,
+          ),
+          const SizedBox(height: SirkulaSpacing.sm),
+          FilterChips<String>(
+            options: _statusFilters,
+            selected: _status,
+            onSelected: (status) => setState(() => _status = status),
+          ),
+          const SizedBox(height: SirkulaSpacing.md),
+          if (_loading && _orders.isEmpty)
+            const Padding(
+              padding: EdgeInsets.only(top: 80),
+              child: LoadingView(),
+            )
+          else if (_error != null && _orders.isEmpty)
+            ErrorView(
+              message: 'Transaksi tidak dapat dimuat.\n$_error',
+              onRetry: _load,
+            )
+          else if (orders.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 60),
+              child: EmptyView(
+                icon: LucideIcons.receipt,
+                message: _role == _Role.buyer
+                    ? 'Belum ada pembelian.'
+                    : 'Belum ada barangmu yang terjual.',
+              ),
+            )
+          else
+            for (final order in orders) ...[
+              OrderCard(
+                repository: _repository,
+                order: order,
+                onTap: () => _openOrder(order),
+              ),
+              const SizedBox(height: SirkulaSpacing.md),
+            ],
+        ],
+      ),
+    );
   }
 }
 
-String _status(String value) => switch (value) {
-  'PENDING' => 'Menunggu konfirmasi',
-  'CONFIRMED' => 'Dikonfirmasi',
-  'SHIPPED' => 'Dikirim',
-  'COMPLETED' => 'Selesai',
-  'CANCELLED' => 'Dibatalkan',
-  _ => value,
-};
+/// Kartu pintasan "Keranjang" di atas riwayat transaksi.
+class _CartShortcut extends StatelessWidget {
+  const _CartShortcut({required this.onTap});
 
-String _date(dynamic value) {
-  final date = DateTime.tryParse(value.toString())?.toLocal();
-  if (date == null) return value.toString();
-  return '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
-}
-
-class _Message extends StatelessWidget {
-  const _Message({
-    required this.icon,
-    required this.title,
-    required this.description,
-    this.onRetry,
-  });
-  final IconData icon;
-  final String title;
-  final String description;
-  final VoidCallback? onRetry;
+  final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 48, color: Theme.of(context).colorScheme.primary),
-          const SizedBox(height: 16),
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.titleMedium,
+  Widget build(BuildContext context) {
+    return Material(
+      color: SirkulaColors.mint,
+      borderRadius: BorderRadius.circular(SirkulaRadius.lg),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(SirkulaRadius.lg),
+        onTap: onTap,
+        child: const Padding(
+          padding: EdgeInsets.all(SirkulaSpacing.lg),
+          child: Row(
+            children: [
+              Icon(LucideIcons.shoppingCart, color: SirkulaColors.primary),
+              SizedBox(width: SirkulaSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Keranjang',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: SirkulaColors.primary,
+                      ),
+                    ),
+                    Text(
+                      'Lanjutkan checkout barang thrift dan ajuan barter.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: SirkulaColors.textStrong,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right, color: SirkulaColors.primary),
+            ],
           ),
-          const SizedBox(height: 8),
-          Text(description, textAlign: TextAlign.center),
-          if (onRetry != null) ...[
-            const SizedBox(height: 16),
-            FilledButton.tonal(
-              onPressed: onRetry,
-              child: const Text('Coba lagi'),
-            ),
-          ],
-        ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }

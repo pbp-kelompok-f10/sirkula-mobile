@@ -1,3 +1,4 @@
+
 name: sirkula_mobile
 description: "Aplikasi mobile Sirkula."
 publish_to: 'none'
@@ -9,10 +10,14 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  http: ^1.5.0
+  http: ^1.6.0
   flutter_secure_storage: ^9.2.4
   json_annotation: ^4.12.0
   file_selector: ^1.1.0
+  lucide_icons_flutter: ^4.0.3
+  flutter_map: ^8.4.0
+  latlong2: ^0.10.1
+  image_picker: ^1.2.4
 
 dev_dependencies:
   flutter_test:
@@ -25,3 +30,14 @@ flutter:
   uses-material-design: true
   assets:
     - logo/sirkula.png
+  # Font utama dari Figma (Poppins, lisensi OFL: assets/fonts/OFL.txt).
+  fonts:
+    - family: Poppins
+      fonts:
+        - asset: assets/fonts/Poppins-Regular.ttf
+        - asset: assets/fonts/Poppins-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Poppins-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Poppins-Bold.ttf
+          weight: 700

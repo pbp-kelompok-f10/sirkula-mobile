@@ -256,4 +256,38 @@ void main() {
       ]);
     },
   );
+
+  test('supports PUT, PATCH, DELETE, and multipart requests', () async {
+    FlutterSecureStorage.setMockInitialValues({'auth_token': 'tok-123'});
+    final methods = <String>[];
+    final client = ApiClient(
+      client: MockClient((request) async {
+        methods.add(request.method);
+        expect(request.headers['Authorization'], 'Token tok-123');
+        if (request.method == 'DELETE') {
+          return http.Response('', 204);
+        }
+        return http.Response('{"ok":true}', 200);
+      }),
+    );
+    addTearDown(client.dispose);
+
+    await client.restoreSession();
+    expect(await client.put('marketplace/map/saved-places/1/', {'name': 'A'}), {
+      'ok': true,
+    });
+    expect(await client.patch('marketplace/my/products/1/', {'name': 'B'}), {
+      'ok': true,
+    });
+    expect(await client.delete('marketplace/my/products/1/'), isNull);
+    expect(
+      await client.sendMultipart(
+        'POST',
+        'marketplace/my/products/',
+        fields: {'name': 'Jaket'},
+      ),
+      {'ok': true},
+    );
+    expect(methods, ['PUT', 'PATCH', 'DELETE', 'POST']);
+  });
 }
