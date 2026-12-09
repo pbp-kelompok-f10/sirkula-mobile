@@ -891,14 +891,6 @@ Widget _buildProfile(ThemeData theme) {
 
     const SizedBox(height: 5),
 
-    const Text(
-      'Ubah Profil',
-      style: TextStyle(
-        fontSize: 11,
-        color: darkGreen,
-        fontWeight: FontWeight.w600,
-      ),
-    ),
   ],
 ),
             const SizedBox(width: 16),

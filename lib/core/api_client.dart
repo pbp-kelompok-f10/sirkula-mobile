@@ -142,8 +142,28 @@ class ApiClient extends ChangeNotifier {
     if (response.statusCode < 200 || response.statusCode >= 300) {
       String message;
 
-      if (body is Map && body['detail'] != null) {
-        message = body['detail'].toString();
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        String message;
+
+        if (body is Map) {
+          message = body.values
+            .expand((value) => value is List ? value : [value])
+            .join('\n')
+            .replaceAll('[', '')
+            .replaceAll(']', '');
+        } else if (body != null) {
+          message = body.toString();
+        } else {
+          message = 'Permintaan gagal (${response.statusCode}).';
+        }
+
+        if (method == 'POST' &&
+            path == 'accounts/login/' &&
+            response.statusCode == 400) {
+          message = 'Email atau kata sandi tidak valid.';
+        }
+
+        throw ApiException(message, statusCode: response.statusCode);
       } else if (method == 'POST' &&
           path == 'accounts/login/' &&
           response.statusCode == 400) {
