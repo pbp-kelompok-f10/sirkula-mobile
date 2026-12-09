@@ -218,8 +218,12 @@ class AuthTextField extends StatefulWidget {
     this.textInputAction,
     this.validator,
     this.maxLines = 1,
+    this.focusNode,
+    this.onChanged,
   });
 
+  final FocusNode? focusNode;
+  final ValueChanged<String>? onChanged;
   final TextEditingController controller;
   final String hint;
   final AuthIconKind? icon;
@@ -235,19 +239,22 @@ class AuthTextField extends StatefulWidget {
 }
 
 class _AuthTextFieldState extends State<AuthTextField> {
-  final _focus = FocusNode();
+  late final FocusNode _focus = widget.focusNode ?? FocusNode();
+
+  void _onFocus() {
+    if (mounted) setState(() {});
+  }
 
   @override
   void initState() {
     super.initState();
-    _focus.addListener(() {
-      if (mounted) setState(() {});
-    });
+    _focus.addListener(_onFocus);
   }
 
   @override
   void dispose() {
-    _focus.dispose();
+    _focus.removeListener(_onFocus);
+    if (widget.focusNode == null) _focus.dispose();
     super.dispose();
   }
 
@@ -306,7 +313,8 @@ class _AuthTextFieldState extends State<AuthTextField> {
                         maxLines: widget.obscure ? 1 : widget.maxLines,
                         cursorColor: sirkulaGreen,
                         style: authStyle(size: 16, color: sirkulaInk),
-                        onChanged: (_) {
+                        onChanged: (v) {
+                          widget.onChanged?.call(v);
                           if (state.hasError) state.validate();
                         },
                         decoration: InputDecoration.collapsed(
@@ -590,7 +598,7 @@ class AuthMapPreview extends StatelessWidget {
               kAuthMapJpeg,
               fit: BoxFit.fill,
               gaplessPlayback: true,
-              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+              errorBuilder: (_, _, _) => const SizedBox.shrink(),
             ),
             Align(
               alignment: const Alignment(0, 0.129),
