@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:sirkula_mobile/core/api_client.dart';
 
 import 'offer_detail_page.dart';
@@ -73,9 +74,14 @@ class _TransactionDetailPageState extends State<TransactionDetailPage> {
       appBar: AppBar(
         backgroundColor: const Color(0xFF1A3C2B),
         foregroundColor: Colors.white,
+        systemOverlayStyle: SystemUiOverlayStyle.light,
         title: Text(
           'Transaksi Barter #${widget.transactionId}',
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          style: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+            color: Colors.white,
+          ),
         ),
       ),
       body: _loading
