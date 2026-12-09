@@ -1,13 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:sirkula_mobile/core/api_client.dart';
+
 import 'barter_mou_page.dart';
 
 class OfferDetailPage extends StatefulWidget {
-  const OfferDetailPage({
-    super.key,
-    required this.api,
-    required this.offerId,
-  });
+  const OfferDetailPage({super.key, required this.api, required this.offerId});
 
   final ApiClient api;
   final dynamic offerId;
@@ -115,51 +112,20 @@ class _OfferDetailPageState extends State<OfferDetailPage> {
       await _loadDetail();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal memproses aksi: $e')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Gagal memproses aksi: $e')));
     } finally {
       if (mounted) setState(() => _acting = false);
     }
   }
 
   Future<void> _showShippingDialog() async {
-    final trackingController = TextEditingController();
     final submitted = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Input Nomor Resi Pengiriman'),
-        content: TextField(
-          controller: trackingController,
-          decoration: const InputDecoration(
-            labelText: 'Nomor Resi',
-            hintText: 'Contoh: JP1234567890',
-            border: OutlineInputBorder(),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Batal'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF1A3C2B),
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () =>
-                Navigator.pop(ctx, trackingController.text.trim()),
-            child: const Text('Kirim Resi'),
-          ),
-        ],
-      ),
+      builder: (_) => const _TrackingNumberDialog(),
     );
-    trackingController.dispose();
     if (submitted != null && submitted.isNotEmpty) {
-      await _performAction(
-        'shipping',
-        payload: {'tracking_number': submitted},
-      );
+      await _performAction('shipping', payload: {'tracking_number': submitted});
     }
   }
 
@@ -583,3 +549,51 @@ String _statusLabel(String value) => switch (value) {
   'CANCELLED' => 'Dibatalkan',
   _ => value,
 };
+
+/// Dialog input nomor resi. Controllernya dimiliki State agar baru di-dispose
+/// setelah animasi tutup dialog selesai.
+class _TrackingNumberDialog extends StatefulWidget {
+  const _TrackingNumberDialog();
+
+  @override
+  State<_TrackingNumberDialog> createState() => _TrackingNumberDialogState();
+}
+
+class _TrackingNumberDialogState extends State<_TrackingNumberDialog> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Input Nomor Resi Pengiriman'),
+      content: TextField(
+        controller: _controller,
+        decoration: const InputDecoration(
+          labelText: 'Nomor Resi',
+          hintText: 'Contoh: JP1234567890',
+          border: OutlineInputBorder(),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Batal'),
+        ),
+        ElevatedButton(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: const Color(0xFF1A3C2B),
+            foregroundColor: Colors.white,
+          ),
+          onPressed: () => Navigator.pop(context, _controller.text.trim()),
+          child: const Text('Kirim Resi'),
+        ),
+      ],
+    );
+  }
+}

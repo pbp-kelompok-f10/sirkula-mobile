@@ -65,10 +65,7 @@ class _BarterMouPageState extends State<BarterMouPage> {
                     ),
                     child: const Row(
                       children: [
-                        Icon(
-                          Icons.verified_outlined,
-                          color: Color(0xFF1A3C2B),
-                        ),
+                        Icon(Icons.verified_outlined, color: Color(0xFF1A3C2B)),
                         SizedBox(width: 10),
                         Expanded(
                           child: Text(
@@ -128,38 +125,31 @@ class _BarterMouPageState extends State<BarterMouPage> {
                       const SizedBox(height: 12),
                       const _ClauseSection(
                         title: 'Pasal 1 — Objek Pertukaran',
-                        body:
-                            'Kedua belah pihak sepakat melakukan pertukaran barang (barter) tanpa transaksi uang tunai atas objek barang sebagaimana tercantum pada data penawaran di atas melalui platform Sirkula.',
+                        body: 'Kedua belah pihak sepakat melakukan pertukaran barang (barter) tanpa transaksi uang tunai atas objek barang sebagaimana tercantum pada data penawaran di atas melalui platform Sirkula.',
                       ),
                       const _ClauseSection(
                         title: 'Pasal 2 — Kondisi & Keaslian Barang',
-                        body:
-                            'Masing-masing pihak menjamin bahwa barang yang dipertukarkan adalah milik sah pribadi, sesuai dengan foto, ukuran, merek, serta deskripsi kondisi yang dicantumkan pada katalog.',
+                        body: 'Masing-masing pihak menjamin bahwa barang yang dipertukarkan adalah milik sah pribadi, sesuai dengan foto, ukuran, merek, serta deskripsi kondisi yang dicantumkan pada katalog.',
                       ),
                       const _ClauseSection(
                         title: 'Pasal 3 — Pengemasan & Pengiriman',
-                        body:
-                            'Setelah penawaran disetujui, masing-masing pihak wajib mengemas barang secara aman dan mengirimkan barang melalui jasa ekspedisi serta mengunggah nomor resi pengiriman yang valid pada aplikasi.',
+                        body: 'Setelah penawaran disetujui, masing-masing pihak wajib mengemas barang secara aman dan mengirimkan barang melalui jasa ekspedisi serta mengunggah nomor resi pengiriman yang valid pada aplikasi.',
                       ),
                       const _ClauseSection(
                         title: 'Pasal 4 — Konfirmasi Penerimaan',
-                        body:
-                            'Pihak penerima wajib memeriksa kelayakan fisik barang setibanya paket dan menekan tombol konfirmasi penerimaan pada halaman detail penawaran untuk menyelesaikan transaksi.',
+                        body: 'Pihak penerima wajib memeriksa kelayakan fisik barang setibanya paket dan menekan tombol konfirmasi penerimaan pada halaman detail penawaran untuk menyelesaikan transaksi.',
                       ),
                       const _ClauseSection(
                         title: 'Pasal 5 — Pembatalan & Wanprestasi',
-                        body:
-                            'Pembatalan sepihak tidak diperkenankan setelah status penawaran memasuki tahap pengiriman. Segala bentuk ketidaksesuaian barang wajib diselesaikan secara musyawarah melalui bukti dokumentasi pengiriman.',
+                        body: 'Pembatalan sepihak tidak diperkenankan setelah status penawaran memasuki tahap pengiriman. Segala bentuk ketidaksesuaian barang wajib diselesaikan secara musyawarah melalui bukti dokumentasi pengiriman.',
                       ),
                       const _ClauseSection(
                         title: 'Pasal 6 — Penyelesaian Sengketa',
-                        body:
-                            'Apabila terjadi perbedaan penafsiran atau kendala selama proses barter berlangsung, kedua belah pihak sepakat mengutamakan penyelesaian secara kekeluargaan dengan berpedoman pada catatan sistem Sirkula.',
+                        body: 'Apabila terjadi perbedaan penafsiran atau kendala selama proses barter berlangsung, kedua belah pihak sepakat mengutamakan penyelesaian secara kekeluargaan dengan berpedoman pada catatan sistem Sirkula.',
                       ),
                       const _ClauseSection(
                         title: 'Pasal 7 — Persetujuan Elektronik',
-                        body:
-                            'Dengan mencentang pernyataan persetujuan di bawah ini, pengguna menyatakan telah membaca, memahami, dan tunduk pada seluruh ketentuan MoU ini secara sah.',
+                        body: 'Dengan mencentang pernyataan persetujuan di bawah ini, pengguna menyatakan telah membaca, memahami, dan tunduk pada seluruh ketentuan MoU ini secara sah.',
                         isLast: true,
                       ),
                     ],
@@ -168,52 +158,52 @@ class _BarterMouPageState extends State<BarterMouPage> {
               ],
             ),
           ),
-          Container(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              border: Border(top: BorderSide(color: Color(0xFFE3EAE5))),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                CheckboxListTile(
-                  value: _agreed,
-                  activeColor: const Color(0xFF1A3C2B),
-                  contentPadding: EdgeInsets.zero,
-                  controlAffinity: ListTileControlAffinity.leading,
-                  title: const Text(
-                    'SAYA SETUJU DENGAN MOU INI',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF1A3C2B),
-                    ),
-                  ),
-                  onChanged: (val) => setState(() => _agreed = val ?? false),
-                ),
-                const SizedBox(height: 6),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed: _agreed
-                        ? () => Navigator.of(context).pop(true)
-                        : null,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF1A3C2B),
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+          Material(
+            color: Colors.white,
+            shape: const Border(top: BorderSide(color: Color(0xFFE3EAE5))),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  CheckboxListTile(
+                    value: _agreed,
+                    activeColor: const Color(0xFF1A3C2B),
+                    contentPadding: EdgeInsets.zero,
+                    controlAffinity: ListTileControlAffinity.leading,
+                    title: const Text(
+                      'SAYA SETUJU DENGAN MOU INI',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF1A3C2B),
                       ),
                     ),
-                    child: const Text(
-                      'Simpan & Konfirmasi Persetujuan',
-                      style: TextStyle(fontWeight: FontWeight.w600),
+                    onChanged: (val) => setState(() => _agreed = val ?? false),
+                  ),
+                  const SizedBox(height: 6),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      onPressed: _agreed
+                          ? () => Navigator.of(context).pop(true)
+                          : null,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF1A3C2B),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      child: const Text(
+                        'Simpan & Konfirmasi Persetujuan',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ],
