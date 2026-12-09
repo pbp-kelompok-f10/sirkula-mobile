@@ -179,69 +179,6 @@ class MarketplaceFilter {
   }
 }
 
-class CartSummary {
-  const CartSummary({required this.items, required this.total});
-
-  final List<MarketplaceProduct> items;
-  final double total;
-
-  factory CartSummary.fromJson(Map<String, dynamic> json) {
-    final rawItems = json['items'] is List ? json['items'] as List : const [];
-    return CartSummary(
-      items: rawItems
-          .whereType<Map>()
-          .map((e) => MarketplaceProduct.fromJson(Map<String, dynamic>.from(e)))
-          .toList(),
-      total: _toDouble(json['total']),
-    );
-  }
-}
-
-class BarterOfferSummary {
-  const BarterOfferSummary({
-    required this.id,
-    required this.status,
-    required this.requestedProductName,
-    required this.offeredProductName,
-    required this.recipientUsername,
-    required this.requestedProductImage,
-  });
-
-  final int id;
-  final String status;
-  final String requestedProductName;
-  final String offeredProductName;
-  final String recipientUsername;
-  final String requestedProductImage;
-
-  factory BarterOfferSummary.fromJson(Map<String, dynamic> json) {
-    final requested = json['requested_product_detail'] is Map
-        ? Map<String, dynamic>.from(json['requested_product_detail'] as Map)
-        : const <String, dynamic>{};
-    final offered = json['offered_product_detail'] is Map
-        ? Map<String, dynamic>.from(json['offered_product_detail'] as Map)
-        : const <String, dynamic>{};
-    return BarterOfferSummary(
-      id: _toInt(json['id']),
-      status: (json['status'] ?? 'PENDING').toString(),
-      requestedProductName:
-          (requested['name'] ??
-                  json['requested_product_name'] ??
-                  'Barang Barter')
-              .toString(),
-      offeredProductName:
-          (offered['name'] ?? json['offered_product_name'] ?? 'Barang Kamu')
-              .toString(),
-      recipientUsername:
-          (json['recipient_username'] ??
-                  requested['seller_username'] ??
-                  'Penjual')
-              .toString(),
-      requestedProductImage: (requested['image'] ?? '').toString(),
-    );
-  }
-}
-
 String formatMarketplaceRupiah(double value) {
   final rounded = value.round().toString();
   final digits = rounded.replaceAllMapped(

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:sirkula_mobile/core/api_client.dart';
-import 'package:sirkula_mobile/features/marketplace/cart_page.dart';
+import 'package:sirkula_mobile/features/transactions/cart_page.dart';
 import 'package:sirkula_mobile/features/marketplace/marketplace_models.dart';
 import 'package:sirkula_mobile/features/marketplace/marketplace_repository.dart';
 import 'package:sirkula_mobile/features/marketplace/marketplace_widgets.dart';

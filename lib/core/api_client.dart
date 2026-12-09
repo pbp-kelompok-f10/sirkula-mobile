@@ -34,7 +34,7 @@ class ApiClient extends ChangeNotifier {
 
   static const _configuredBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'http://127.0.0.1:8000',
+    defaultValue: 'https://zayyan-ramadzaki-sirkula.pws.cs.ui.ac.id',
   );
 
   String get baseUrl => _configuredBaseUrl.replaceFirst(RegExp(r'/+$'), '');

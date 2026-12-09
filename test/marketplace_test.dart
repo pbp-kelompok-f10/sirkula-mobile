@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sirkula_mobile/core/api_client.dart';
-import 'package:sirkula_mobile/features/marketplace/cart_page.dart';
 import 'package:sirkula_mobile/features/marketplace/marketplace_page.dart';
 import 'package:sirkula_mobile/features/marketplace/product_detail_page.dart';
 import 'package:sirkula_mobile/features/marketplace/seller_products_page.dart';
@@ -221,25 +220,6 @@ void main() {
       expect(api.requestedPaths, contains('POST:transactions/cart/items/1/'));
     },
   );
-
-  testWidgets('cart displays grouped items, total, and removes item', (
-    tester,
-  ) async {
-    final api = MockMarketplaceApiClient();
-    addTearDown(api.dispose);
-
-    await tester.pumpWidget(MaterialApp(home: CartPage(api: api)));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Keranjang (2)'), findsOneWidget);
-    expect(find.text('Tracksuit Jacket'), findsOneWidget);
-    expect(find.text('Rp 150.000'), findsWidgets);
-    expect(find.text('Checkout (1)'), findsOneWidget);
-
-    await tester.tap(find.text('Hapus'));
-    await tester.pumpAndSettle();
-    expect(api.cartIds, isEmpty);
-  });
 
   testWidgets('seller products page creates, toggles, and deletes product', (
     tester,
