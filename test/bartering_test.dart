@@ -12,6 +12,27 @@ class FakeBarterApi extends ApiClient {
   final bool authenticated;
   String offerStatus = 'PENDING';
   Object? listError;
+  Object? offerError;
+  Object? postError;
+  bool productsFail = false;
+  bool myProductsFail = false;
+
+  /// Kolom tambahan penawaran, misalnya nomor resi atau status diterima.
+  Map<String, dynamic> offerExtra = {};
+
+  /// Produk milik pengguna. Default: pengguna adalah pengaju (pemilik #1).
+  List<Map<String, dynamic>> myProducts = [
+    _product(1, 'Jaket Saya'),
+    _product(4, 'Tas Terjual', available: false),
+    _product(5, 'Kemeja Jual', type: 'THRIFT'),
+  ];
+
+  List<Map<String, dynamic>> barterCatalog = [
+    _product(1, 'Jaket Saya'),
+    _product(2, 'Sepatu Target'),
+    _product(3, 'Topi Habis', available: false),
+  ];
+
   List<Map<String, dynamic>> offers = [
     {
       'id': 5,
@@ -33,6 +54,21 @@ class FakeBarterApi extends ApiClient {
   final gets = <String>[];
   final posts = <String, Map<String, dynamic>>{};
 
+  static Map<String, dynamic> _product(
+    int id,
+    String name, {
+    String type = 'BARTER',
+    bool available = true,
+  }) => {
+    'id': id,
+    'name': name,
+    'listing_type': type,
+    'is_available': available,
+    'price': null,
+  };
+
+  void actAsRecipient() => myProducts = [_product(2, 'Sepatu Target')];
+
   @override
   bool get isAuthenticated => authenticated;
 
@@ -43,6 +79,7 @@ class FakeBarterApi extends ApiClient {
     'requested_product': 2,
     'message': 'Tukar ya',
     'created_at': '2026-11-01T08:00:00Z',
+    ...offerExtra,
   };
 
   @override
@@ -58,29 +95,43 @@ class FakeBarterApi extends ApiClient {
       case 'bartering/transactions/':
         return transactions;
       case 'bartering/offers/5/':
+        if (offerError != null) throw offerError!;
         return _offer;
       case 'bartering/transactions/9/':
         return transactions.first;
       case 'marketplace/products/1/':
-        return {'id': 1, 'name': 'Jaket Saya', 'price': null};
+        if (productsFail) throw const ApiException('Produk hilang');
+        return {
+          'id': 1,
+          'name': 'Jaket Saya',
+          'brand': 'Levis',
+          'size': 'L',
+          'barter_reason': 'Kekecilan',
+          'usage_duration': '8 bulan',
+        };
       case 'marketplace/products/2/':
+        if (productsFail) throw const ApiException('Produk hilang');
         return {'id': 2, 'name': 'Sepatu Target', 'price': null};
       case 'marketplace/my/products/':
-        return [
-          {'id': 1, 'name': 'Jaket Saya'},
-        ];
-      case 'marketplace/products/':
-        return [
-          {'id': 1, 'name': 'Jaket Saya'},
-          {'id': 2, 'name': 'Sepatu Target'},
-        ];
+        if (myProductsFail) throw const ApiException('Gagal');
+        return myProducts;
+      case 'marketplace/products/?listing_type=BARTER':
+        return {'results': barterCatalog};
     }
     throw ApiException('Tidak diharapkan: $path');
   }
 
   @override
   Future<dynamic> post(String path, Map<String, dynamic> data) async {
+    if (postError != null) throw postError!;
     posts[path] = data;
+    // Tiru transisi status backend agar halaman memuat ulang status baru.
+    offerStatus = switch (path.split('/').reversed.elementAt(1)) {
+      'accept' => 'ACCEPTED',
+      'reject' => 'REJECTED',
+      'cancel' => 'CANCELLED',
+      _ => offerStatus,
+    };
     return <String, dynamic>{};
   }
 }
@@ -167,7 +218,7 @@ void main() {
 
       await _tap(tester, 'Ajukan Barter');
       expect(api.gets, contains('marketplace/my/products/'));
-      expect(api.gets, contains('marketplace/products/'));
+      expect(api.gets, contains('marketplace/products/?listing_type=BARTER'));
 
       await tester.enterText(find.byType(TextField).last, '  Mau tukar  ');
       await tester.pumpAndSettle();
@@ -185,34 +236,165 @@ void main() {
         'message': 'Mau tukar',
       });
     });
+
+    testWidgets('only offers available barter products on both sides', (
+      tester,
+    ) async {
+      await _pump(tester, BarteringPage(api: api));
+      await _tap(tester, 'Ajukan Barter');
+
+      // Produk sendiri: hanya barter yang tersedia (#1). Target: produk barter
+      // orang lain yang tersedia (#2), tanpa produk sendiri.
+      await tester.tap(find.text('Jaket Saya'));
+      await tester.pumpAndSettle();
+      expect(find.text('Tas Terjual'), findsNothing);
+      expect(find.text('Kemeja Jual'), findsNothing);
+      await tester.tap(find.text('Jaket Saya').last);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Sepatu Target'));
+      await tester.pumpAndSettle();
+      expect(find.text('Topi Habis'), findsNothing);
+      expect(find.text('Jaket Saya'), findsOneWidget);
+    });
+
+    testWidgets('cannot submit without own barter products', (tester) async {
+      api.myProducts = [
+        FakeBarterApi._product(5, 'Kemeja Jual', type: 'THRIFT'),
+      ];
+      await _pump(tester, BarteringPage(api: api));
+      await _tap(tester, 'Ajukan Barter');
+
+      expect(
+        find.text('Kamu belum memiliki produk barter yang tersedia.'),
+        findsOneWidget,
+      );
+      final submit = find.widgetWithText(
+        ElevatedButton,
+        'Kirim Penawaran Barter',
+      );
+      expect(tester.widget<ElevatedButton>(submit).onPressed, isNull);
+    });
+
+    testWidgets('shows the backend error when the offer is rejected', (
+      tester,
+    ) async {
+      api.postError = const ApiException(
+        'Produk sedang digunakan dalam barter aktif.',
+      );
+      await _pump(tester, BarteringPage(api: api));
+      await _tap(tester, 'Ajukan Barter');
+
+      final submit = find.widgetWithText(
+        ElevatedButton,
+        'Kirim Penawaran Barter',
+      );
+      await tester.ensureVisible(submit);
+      await tester.tap(submit);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(
+          'Gagal mengirim tawaran: Produk sedang digunakan dalam barter aktif.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Ajukan Penawaran Barter'), findsOneWidget);
+    });
   });
 
   group('OfferDetailPage', () {
-    testWidgets('pending offers show the offered and requested products', (
-      tester,
-    ) async {
+    testWidgets('shows both products, the message and specs', (tester) async {
       await _pump(tester, OfferDetailPage(api: api, offerId: 5));
 
       expect(find.text('Penawaran Barter #5'), findsOneWidget);
+      expect(find.text('Menunggu keputusan'), findsOneWidget);
       expect(find.text('Jaket Saya'), findsOneWidget);
       expect(find.text('Sepatu Target'), findsOneWidget);
+      expect(find.text('Tukar ya'), findsOneWidget);
+      expect(find.text('Brand: Levis'), findsOneWidget);
+      expect(find.text('Ukuran: L'), findsOneWidget);
+      expect(find.text('Alasan Barter: Kekecilan'), findsOneWidget);
+      expect(find.text('Durasi Pemakaian: 8 bulan'), findsOneWidget);
     });
 
-    for (final (label, action) in [
-      ('Terima', 'accept'),
-      ('Tolak', 'reject'),
-      ('Batalkan', 'cancel'),
+    testWidgets('falls back to product ids when products cannot load', (
+      tester,
+    ) async {
+      api.productsFail = true;
+      await _pump(tester, OfferDetailPage(api: api, offerId: 5));
+
+      expect(find.text('Produk #1'), findsOneWidget);
+      expect(find.text('Produk #2'), findsOneWidget);
+    });
+
+    testWidgets('shows an error and recovers on retry', (tester) async {
+      api.offerError = const ApiException('Tidak ditemukan');
+      await _pump(tester, OfferDetailPage(api: api, offerId: 5));
+      expect(
+        find.text('Gagal memuat detail penawaran:\nTidak ditemukan'),
+        findsOneWidget,
+      );
+
+      api.offerError = null;
+      await _tap(tester, 'Coba lagi');
+      expect(find.text('Jaket Saya'), findsOneWidget);
+    });
+
+    testWidgets('the proposer can only cancel a pending offer', (tester) async {
+      await _pump(tester, OfferDetailPage(api: api, offerId: 5));
+
+      expect(find.text('Terima'), findsNothing);
+      expect(find.text('Tolak'), findsNothing);
+      expect(find.text('Menunggu keputusan pemilik barang.'), findsOneWidget);
+
+      await _tap(tester, 'Batalkan');
+      expect(api.posts.keys, ['bartering/offers/5/cancel/']);
+      expect(
+        find.text('Pembatalan tawaran berhasil diproses.'),
+        findsOneWidget,
+      );
+      expect(find.text('Dibatalkan'), findsOneWidget);
+      expect(find.text('Batalkan'), findsNothing);
+    });
+
+    for (final (label, action, statusLabel) in [
+      ('Terima', 'accept', 'Diterima'),
+      ('Tolak', 'reject', 'Ditolak'),
     ]) {
-      testWidgets('pending offers can be handled with "$label"', (
-        tester,
-      ) async {
+      testWidgets('the recipient can "$label" a pending offer', (tester) async {
+        api.actAsRecipient();
         await _pump(tester, OfferDetailPage(api: api, offerId: 5));
+        expect(find.text('Batalkan'), findsNothing);
 
         await _tap(tester, label);
 
         expect(api.posts.keys, ['bartering/offers/5/$action/']);
+        expect(find.text(statusLabel), findsOneWidget);
       });
     }
+
+    testWidgets('shows every action when the role is unknown', (tester) async {
+      api.myProductsFail = true;
+      await _pump(tester, OfferDetailPage(api: api, offerId: 5));
+
+      expect(find.text('Terima'), findsOneWidget);
+      expect(find.text('Tolak'), findsOneWidget);
+      expect(find.text('Batalkan'), findsOneWidget);
+    });
+
+    testWidgets('a failed action is reported', (tester) async {
+      api.postError = const ApiException('Tidak diizinkan.');
+      await _pump(tester, OfferDetailPage(api: api, offerId: 5));
+
+      await _tap(tester, 'Batalkan');
+
+      expect(
+        find.text('Gagal memproses aksi: Tidak diizinkan.'),
+        findsOneWidget,
+      );
+      expect(find.text('Batalkan'), findsOneWidget);
+    });
 
     testWidgets('accepted offers send the tracking number', (tester) async {
       api.offerStatus = 'ACCEPTED';
@@ -232,14 +414,47 @@ void main() {
       });
     });
 
-    testWidgets('an empty tracking number is not submitted', (tester) async {
+    testWidgets('an empty or cancelled tracking number is not submitted', (
+      tester,
+    ) async {
       api.offerStatus = 'ACCEPTED';
       await _pump(tester, OfferDetailPage(api: api, offerId: 5));
 
       await _tap(tester, 'Konfirmasi Pengiriman (Input Resi)');
       await _tap(tester, 'Kirim Resi');
+      await _tap(tester, 'Konfirmasi Pengiriman (Input Resi)');
+      await _tap(tester, 'Batal');
 
       expect(api.posts, isEmpty);
+    });
+
+    testWidgets('after sending a tracking number it waits for the other', (
+      tester,
+    ) async {
+      api
+        ..offerStatus = 'ACCEPTED'
+        ..offerExtra = {'proposer_tracking_number': 'JP123'};
+      await _pump(tester, OfferDetailPage(api: api, offerId: 5));
+
+      expect(find.text('Resi Pengaju: JP123'), findsOneWidget);
+      expect(find.text('Resi Penerima: JP123'), findsNothing);
+      expect(
+        find.text('Resi Anda sudah terkirim. Menunggu resi dari pihak lain.'),
+        findsOneWidget,
+      );
+      expect(find.text('Ubah Nomor Resi'), findsOneWidget);
+    });
+
+    testWidgets('the other party\'s tracking number does not count as mine', (
+      tester,
+    ) async {
+      api
+        ..offerStatus = 'ACCEPTED'
+        ..offerExtra = {'recipient_tracking_number': 'SC999'};
+      await _pump(tester, OfferDetailPage(api: api, offerId: 5));
+
+      expect(find.text('Resi Penerima: SC999'), findsOneWidget);
+      expect(find.text('Konfirmasi Pengiriman (Input Resi)'), findsOneWidget);
     });
 
     testWidgets('shipping offers can be confirmed as received', (tester) async {
@@ -248,6 +463,62 @@ void main() {
 
       await _tap(tester, 'Konfirmasi Barang Diterima');
       expect(api.posts.keys, contains('bartering/offers/5/received/'));
+    });
+
+    testWidgets('after confirming receipt it waits for the other party', (
+      tester,
+    ) async {
+      api
+        ..offerStatus = 'SHIPPING'
+        ..actAsRecipient()
+        ..offerExtra = {'recipient_received': true};
+      await _pump(tester, OfferDetailPage(api: api, offerId: 5));
+
+      expect(find.text('Konfirmasi Barang Diterima'), findsNothing);
+      expect(
+        find.text('Anda sudah mengonfirmasi penerimaan. Menunggu pihak lain.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('completed offers have no actions or MoU', (tester) async {
+      api.offerStatus = 'COMPLETED';
+      await _pump(tester, OfferDetailPage(api: api, offerId: 5));
+
+      expect(find.text('Selesai'), findsOneWidget);
+      expect(find.byType(ElevatedButton), findsNothing);
+      expect(find.byType(OutlinedButton), findsNothing);
+      expect(find.text('Surat Kesepakatan Barter (MoU)'), findsNothing);
+    });
+
+    testWidgets('the MoU can be read and agreed from the offer', (
+      tester,
+    ) async {
+      api.offerStatus = 'ACCEPTED';
+      await _pump(tester, OfferDetailPage(api: api, offerId: 5));
+
+      await _tap(tester, 'Surat Kesepakatan Barter (MoU)');
+      expect(find.byType(BarterMouPage), findsOneWidget);
+      expect(find.text('Jaket Saya'), findsOneWidget);
+      expect(find.text('Sepatu Target'), findsOneWidget);
+
+      await _tap(tester, 'SAYA SETUJU DENGAN MOU INI');
+      await _tap(tester, 'Simpan & Konfirmasi Persetujuan');
+
+      expect(find.byType(BarterMouPage), findsNothing);
+      expect(find.text('MoU Barter Telah Disetujui'), findsOneWidget);
+
+      // Membuka ulang MoU yang sudah disetujui menampilkan tanda persetujuan.
+      await _tap(tester, 'MoU Barter Telah Disetujui');
+      expect(
+        find.text(
+          'Anda telah menyetujui ketentuan MoU untuk penawaran barter ini.',
+        ),
+        findsOneWidget,
+      );
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('MoU Barter Telah Disetujui'), findsOneWidget);
     });
   });
 
@@ -279,6 +550,8 @@ void main() {
       );
 
       await _tap(tester, 'Buka MoU');
+      expect(find.text('#5'), findsOneWidget);
+      expect(find.text('-'), findsOneWidget);
       final confirm = find.widgetWithText(
         ElevatedButton,
         'Simpan & Konfirmasi Persetujuan',
@@ -291,6 +564,44 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(result, isTrue);
+    });
+
+    testWidgets('formats the offer date and keeps prior agreement', (
+      tester,
+    ) async {
+      final date = DateTime(2026, 3, 7, 12);
+      await _pump(
+        tester,
+        BarterMouPage(
+          offerId: 5,
+          offeredProductName: 'Jaket Saya',
+          requestedProductName: 'Sepatu Target',
+          createdAt: date.toUtc().toIso8601String(),
+          initialAgreed: true,
+        ),
+      );
+
+      expect(find.text('07/03/2026'), findsOneWidget);
+      expect(
+        find.text(
+          'Anda telah menyetujui ketentuan MoU untuk penawaran barter ini.',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('shows an unparseable date as is', (tester) async {
+      await _pump(
+        tester,
+        const BarterMouPage(
+          offerId: 5,
+          offeredProductName: 'A',
+          requestedProductName: 'B',
+          createdAt: 'kemarin',
+        ),
+      );
+
+      expect(find.text('kemarin'), findsOneWidget);
     });
   });
 
