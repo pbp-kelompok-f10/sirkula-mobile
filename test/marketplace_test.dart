@@ -9,6 +9,8 @@ class MockMarketplaceApiClient extends ApiClient {
   MockMarketplaceApiClient({this.authenticated = true});
 
   bool authenticated;
+  bool failCatalog = false;
+  bool failSave = false;
   final List<String> requestedPaths = <String>[];
   final List<Map<String, dynamic>> myProducts = <Map<String, dynamic>>[
     {
@@ -59,6 +61,9 @@ class MockMarketplaceApiClient extends ApiClient {
   @override
   Future<dynamic> get(String path) async {
     requestedPaths.add(path);
+    if (failCatalog && path.startsWith('marketplace/products/')) {
+      throw const ApiException('Server mati');
+    }
     if (path.startsWith('marketplace/products/1/')) {
       return myProducts.first;
     }
@@ -101,6 +106,9 @@ class MockMarketplaceApiClient extends ApiClient {
   @override
   Future<dynamic> post(String path, Map<String, dynamic> data) async {
     requestedPaths.add('POST:$path');
+    if (failSave && path == 'marketplace/my/products/') {
+      throw const ApiException('Nama produk sudah dipakai.');
+    }
     if (path.startsWith('transactions/cart/items/')) {
       final id = int.parse(path.split('/').where((s) => s.isNotEmpty).last);
       if (!cartIds.contains(id)) cartIds.add(id);
@@ -151,6 +159,7 @@ class MockMarketplaceApiClient extends ApiClient {
   @override
   Future<dynamic> delete(String path) async {
     requestedPaths.add('DELETE:$path');
+    if (path.contains('/images/')) return null;
     final id = int.parse(path.split('/').where((s) => s.isNotEmpty).last);
     if (path.startsWith('transactions/cart/items/')) {
       cartIds.remove(id);
