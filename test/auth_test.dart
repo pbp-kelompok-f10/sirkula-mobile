@@ -28,6 +28,24 @@ class FakeAuthApi extends ApiClient {
   final loginCalls = <(String, String)>[];
   final googleLoginCalls = <(String?, String?)>[];
   final registerCalls = <Map<String, String>>[];
+  final getPaths = <String>[];
+
+  @override
+  Future<dynamic> get(String path) async {
+    getPaths.add(path);
+    if (path.startsWith('marketplace/map/geocode/')) {
+      return {
+        'results': [
+          {
+            'latitude': -6.36,
+            'longitude': 106.83,
+            'label': 'Jalan Margonda Raya, Beji, Depok, Jawa Barat, Indonesia',
+          },
+        ],
+      };
+    }
+    return <String, dynamic>{};
+  }
 
   @override
   Future<void> login(
@@ -255,6 +273,20 @@ void main() {
         password: 'password123',
       ),
     );
+
+    testWidgets('searches addresses through the backend geocoder', (
+      tester,
+    ) async {
+      await pumpAddress(tester);
+      expect(find.text('Where Do You Live?'), findsOneWidget);
+
+      await _type(tester, 0, 'Margonda');
+      await tester.pump(const Duration(milliseconds: 800));
+      await tester.pumpAndSettle();
+
+      expect(api.getPaths, contains('marketplace/map/geocode/?q=Margonda'));
+      expect(find.text('Jalan Margonda Raya, Beji, Depok'), findsOneWidget);
+    });
 
     testWidgets('requires an address before registering', (tester) async {
       await pumpAddress(tester);

@@ -75,7 +75,7 @@ class _RegisterAddressPageState extends State<RegisterAddressPage> {
   Future<void> _search(String q) async {
     final seq = ++_searchSeq;
     try {
-      final found = await searchPlaces(q);
+      final found = await searchPlaces(widget.api, q);
       if (!mounted || seq != _searchSeq) return;
       setState(() {
         _results = found;
@@ -110,7 +110,7 @@ class _RegisterAddressPageState extends State<RegisterAddressPage> {
   Future<void> _onMapTap(LatLng p) async {
     setState(() { _point = p; });
     try {
-      final place = await reversePlace(p);
+      final place = await reversePlace(widget.api, p);
       if (!mounted || place == null) return;
       _address.text = place.label;
       setState(() => _error = null);
@@ -237,7 +237,7 @@ class _RegisterAddressPageState extends State<RegisterAddressPage> {
           325.8,
           24,
           Text(
-            'Where Do you Leave?',
+            'Where Do You Live?',
             textAlign: TextAlign.center,
             style: authStyle(size: 24, weight: FontWeight.w600, color: sirkulaInk),
           ),
