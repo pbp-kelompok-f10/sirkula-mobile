@@ -168,7 +168,8 @@ class ApiClient extends ChangeNotifier {
         http.AbortableRequest('GET', uri, abortTrigger: abort.future)
           ..followRedirects = false
           ..headers['Authorization'] = 'Token $token'
-          ..headers['Accept'] = contentTypes.join(', ');
+          // DRF negotiates a renderer before returning the binary response.
+          ..headers['Accept'] = '*/*';
 
     try {
       final bytes = await _readPrivateImage(request, contentTypes, maxBytes)

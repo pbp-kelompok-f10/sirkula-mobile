@@ -55,6 +55,7 @@ void main() {
               headers: {'location': 'https://example.test/photo'},
             );
           }
+          expect(request.headers['Accept'], '*/*');
           return http.Response.bytes(
             [1, 2, 3],
             200,
@@ -176,6 +177,7 @@ void main() {
           expect(request.headers['Authorization'], 'Token test-token');
           expect(request.url.queryParameters, {'version': '3'});
           if (request.url.path.endsWith('/image/')) {
+            expect(request.headers['Accept'], '*/*');
             expect(request.followRedirects, isFalse);
             return http.Response.bytes(
               [1, 2, 3],

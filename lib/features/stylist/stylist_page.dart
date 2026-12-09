@@ -164,7 +164,7 @@ class _StylistPageState extends State<StylistPage> {
     try {
       final row = await api.get('outfits/conversations/${entry.id}/');
       if (!_valid(api, session) || operation != _operation) return;
-      _select(OutfitResult.fromJson(row));
+      _select(OutfitResult.fromJson(row), fromHistory: true);
     } catch (error) {
       if (!_valid(api, session) || operation != _operation) return;
       setState(
@@ -177,14 +177,21 @@ class _StylistPageState extends State<StylistPage> {
     }
   }
 
-  void _select(OutfitResult result) {
-    // An older list response must not overwrite a newer match.
-    _historyLoad++;
+  void _select(OutfitResult result, {bool fromHistory = false}) {
+    // Only a successful match changes recency; opening detail is a read.
+    if (!fromHistory) _historyLoad++;
     setState(() {
-      _loadingHistory = false;
-      _historyError = null;
+      if (!fromHistory) {
+        _loadingHistory = false;
+        _historyError = null;
+      }
       _current = result;
-      _history = [result, ..._history.where((item) => item.id != result.id)];
+      _history = fromHistory
+          ? [
+              for (final item in _history)
+                if (item.id == result.id) result else item,
+            ]
+          : [result, ..._history.where((item) => item.id != result.id)];
       _lastRequest = null;
       _requestKey = null;
       _prompt.clear();

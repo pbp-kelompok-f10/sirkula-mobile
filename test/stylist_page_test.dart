@@ -8,6 +8,7 @@ import 'package:sirkula_mobile/core/api_client.dart';
 import 'package:sirkula_mobile/features/stylist/stylist_page.dart';
 
 const _id = '84450fa9-06ee-4818-be3d-e35eddd1094b';
+const _recentId = '84450fa9-06ee-4818-be3d-e35eddd1094c';
 const _png =
     'iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAEElEQVR4nGNI6i+CIwbiOABAMhYxW+g4hQAAAABJRU5ErkJggg==';
 
@@ -245,6 +246,59 @@ void main() {
       expect(api.statusReads, 2);
       await tester.pump(const Duration(seconds: 4));
       expect(api.statusReads, 2);
+      expect(api.generations, 0);
+    },
+  );
+
+  testWidgets('opening an older result does not reorder recent history', (
+    tester,
+  ) async {
+    final api = _StylistApi()
+      ..history = [
+        {..._result(), 'id': _recentId, 'title': 'Hasil terbaru'},
+        _result(),
+      ];
+    await _open(tester, api);
+    await tester.tap(find.byTooltip('Riwayat outfit'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kasual untuk kuliah'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Pencocokan baru'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Riwayat outfit'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getTopLeft(find.text('Hasil terbaru')).dy,
+      lessThan(tester.getTopLeft(find.text('Kasual untuk kuliah')).dy),
+    );
+  });
+
+  testWidgets(
+    'shows progress through the final poll and then offers a status check',
+    (tester) async {
+      final api = _StylistApi()..statusQueue.addAll(List.filled(14, 'queued'));
+      await _open(tester, api);
+      await tester.tap(find.text('Outfit terbaik'));
+      await tester.pump();
+      await tester.pump();
+      for (var read = 1; read <= 11; read++) {
+        await tester.pump(const Duration(seconds: 3));
+        await tester.pump();
+      }
+      expect(api.statusReads, 12);
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is LinearProgressIndicator &&
+              widget.semanticsLabel == 'Memproses preview',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Cek status preview'), findsNothing);
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pump();
+      expect(api.statusReads, 13);
+      expect(find.text('Cek status preview'), findsOneWidget);
       expect(api.generations, 0);
     },
   );

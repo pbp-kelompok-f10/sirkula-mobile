@@ -38,6 +38,7 @@ class _OutfitPreviewPanelState extends State<OutfitPreviewPanel>
       mounted &&
       widget.api.isAuthenticated &&
       widget.api.sessionRevision == _session;
+  bool get _pollScheduled => _poll?.isActive == true;
   bool get _pending => _status == 'queued' || _status == 'running';
 
   @override
@@ -185,7 +186,7 @@ class _OutfitPreviewPanelState extends State<OutfitPreviewPanel>
               ),
             const SizedBox(height: 8),
             Semantics(liveRegion: true, child: Text(_description)),
-            if (_busy || (_pending && _checksLeft > 0 && _error == null)) ...[
+            if (_busy || (_pending && _pollScheduled)) ...[
               const SizedBox(height: 8),
               const LinearProgressIndicator(
                 semanticsLabel: 'Memproses preview',
@@ -199,7 +200,7 @@ class _OutfitPreviewPanelState extends State<OutfitPreviewPanel>
             else if (!_busy &&
                 widget.result.previewSupported &&
                 (_error != null ||
-                    (_pending && _checksLeft == 0) ||
+                    (_pending && !_pollScheduled) ||
                     _status == 'failed_or_unknown' ||
                     (_status == 'not_generated' && _requested)))
               OutlinedButton(
