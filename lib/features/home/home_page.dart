@@ -4,6 +4,7 @@ import 'package:sirkula_mobile/core/api_client.dart';
 import 'package:sirkula_mobile/core/components/components.dart';
 import 'package:sirkula_mobile/core/layout/layout.dart';
 import 'package:sirkula_mobile/features/marketplace/marketplace_page.dart';
+import 'package:sirkula_mobile/features/marketplace/product_detail_page.dart';
 
 import 'widgets/area_sheet.dart';
 import 'widgets/home_banner.dart';
@@ -166,9 +167,11 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _openProduct(Map<String, dynamic> product) {
+    final id = int.tryParse('${product['id']}');
+    if (id == null) return;
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => ProductDetailPage(api: widget.api, id: product['id']),
+        builder: (_) => ProductDetailPage(api: widget.api, productId: id),
       ),
     );
   }
