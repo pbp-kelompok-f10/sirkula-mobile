@@ -228,6 +228,71 @@ void main() {
     );
   });
 
+  group('marketplace rules', () {
+    test('own products cannot be bought and cancelling restocks', () async {
+      final own = await createProduct(
+        seller,
+        type: 'THRIFT',
+        name: 'Produk Sendiri',
+      );
+      await expectLater(
+        TransactionsRepository(seller).addToCart(own.id),
+        throwsA(isA<ApiException>()),
+      );
+
+      final repo = TransactionsRepository(buyer);
+      await repo.addToCart(own.id);
+      final cart = await repo.fetchCart();
+      final order = await repo.checkout(
+        selected: cart.where((e) => e.product['id'] == own.id).toList(),
+        cart: cart,
+        form: const CheckoutForm(
+          address: 'Jl. Uji Batal No. 2, Depok',
+          phoneNumber: '081234567890',
+          purchaseMethod: 'COD',
+          shippingMethod: 'REGULAR',
+        ),
+      );
+      expect(
+        (await buyerMarket.fetchProductDetail(own.id)).isAvailable,
+        isFalse,
+      );
+      final cancelled = await TransactionsRepository(seller)
+          .updateStatus(order['id'], 'CANCELLED');
+      expect(cancelled['status'], 'CANCELLED');
+      expect(
+        (await buyerMarket.fetchProductDetail(own.id)).isAvailable,
+        isTrue,
+      );
+
+      // Pembeli mendapat notifikasi perubahan status.
+      final notes = _list(await buyer.get('transactions/notifications/'));
+      expect(notes.cast<Map>().map((n) => n['order']), contains(order['id']));
+    });
+
+    test('password change validates the old password', () async {
+      await expectLater(
+        buyer.post('accounts/password/', {
+          'old_password': 'bukan-password-ini',
+          'new_password': 'Sandi-Baru-Uji-2026',
+        }),
+        throwsA(isA<ApiException>()),
+      );
+    });
+
+    test('reviews say whether the user liked them', () async {
+      final reviews = _list(await buyer.get('core/reviews/'));
+      for (final review in reviews.cast<Map>()) {
+        expect(review.containsKey('liked'), isTrue);
+      }
+    });
+
+    test('address search goes through the backend geocoder', () async {
+      final data = await buyer.get('marketplace/map/geocode/?q=Depok') as Map;
+      expect(data['results'], isA<List>());
+    });
+  });
+
   group('bartering', () {
     test('full barter: offer, accept, MoU, shipping, receipt', () async {
       final target = await createProduct(
@@ -252,6 +317,9 @@ void main() {
       final offer = offers.cast<Map>().firstWhere(
         (o) => o['requested_product'] == target.id,
       );
+      // Kartu barter menampilkan nama, bukan id mentah.
+      expect(offer['requested_product_name'], target.name);
+      expect(offer['offered_product_name'], offered.name);
       final id = offer['id'];
       final path = 'bartering/offers/$id/';
 
@@ -383,6 +451,18 @@ void main() {
         await seller.get('outfits/conversations/${outfit.id}/'),
       );
       expect(detail.version, outfit.version);
+    });
+
+    test('finds a partner for one chosen item (selected mode)', () async {
+      final top = await seller.get('wardrobe/items/$topId/') as Map;
+      final raw = await seller.matchOutfit(
+        prompt: 'Pasangan untuk ${top['name']}',
+        requestKey: _uuid(4),
+        itemId: topId,
+      );
+      final result = OutfitResult.fromJson(raw);
+      expect(result.pieces, hasLength(2));
+      expect(result.pieces.map((p) => p.name), contains(top['name']));
     });
 
     test('an old version is rejected so the panel shows it as stale', () async {
