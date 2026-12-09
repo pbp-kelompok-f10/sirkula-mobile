@@ -58,6 +58,8 @@ jobs:
     name: Build Android APK
     needs: verify
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -119,3 +121,15 @@ jobs:
           name: sirkula-android-apk
           path: build/app/outputs/flutter-apk/app-release.apk
           retention-days: 14
+
+      - name: Publish APK to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Sirkula Android build ${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          make_latest: true
+          body: |
+            APK otomatis dari commit ${{ github.sha }} di main.
+            Pesan commit: ${{ github.event.head_commit.message }}
+          files: build/app/outputs/flutter-apk/app-release.apk
