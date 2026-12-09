@@ -258,11 +258,16 @@ class _WardrobePageState extends State<WardrobePage> {
     await _load();
   }
 
-  void _openStylist() {
+  void _openStylist([WardrobeItem? item]) {
     Navigator.of(context).push<void>(
       MaterialPageRoute(
-        builder: (context) =>
-            StylistPage(api: widget.api, routeTitle: 'Mix and Match'),
+        builder: (context) => StylistPage(
+          api: widget.api,
+          routeTitle: 'Mix and Match',
+          selectedItem: item == null
+              ? null
+              : (id: item.id, name: item.displayName),
+        ),
       ),
     );
   }
@@ -426,6 +431,16 @@ class _WardrobePageState extends State<WardrobePage> {
                                           return categoryId != null;
                                         }),
                                   child: const Text('Edit'),
+                                ),
+                                OutlinedButton.icon(
+                                  onPressed: busy
+                                      ? null
+                                      : () {
+                                          Navigator.of(context).pop();
+                                          _openStylist(current);
+                                        },
+                                  icon: const Icon(Icons.join_inner, size: 18),
+                                  label: const Text('Cari pasangan'),
                                 ),
                                 FilledButton(
                                   style: FilledButton.styleFrom(

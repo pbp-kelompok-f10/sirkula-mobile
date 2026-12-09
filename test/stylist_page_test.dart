@@ -48,6 +48,7 @@ class _StylistApi extends ApiClient {
   final paths = <String>[];
   final photos = <int>[];
   final requests = <(String, String?, String?, int?, String)>[];
+  final itemIds = <int?>[];
   final statusQueue = <String>[];
   List<Map<String, Object>> history = [];
   Completer<dynamic>? pendingMatch;
@@ -79,7 +80,9 @@ class _StylistApi extends ApiClient {
     String? recommendation,
     String? conversationId,
     int? version,
+    int? itemId,
   }) async {
+    itemIds.add(itemId);
     requests.add((prompt, recommendation, conversationId, version, requestKey));
     if (matchError case final error?) throw error;
     return pendingMatch?.future ?? _result(version: (version ?? 0) + 1);
@@ -122,17 +125,37 @@ class _StylistApi extends ApiClient {
   }
 }
 
-Future<void> _open(WidgetTester tester, _StylistApi api) async {
+Future<void> _open(
+  WidgetTester tester,
+  _StylistApi api, {
+  ({int id, String name})? selectedItem,
+}) async {
   addTearDown(api.dispose);
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = const Size(375, 812);
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
-  await tester.pumpWidget(MaterialApp(home: StylistPage(api: api)));
+  await tester.pumpWidget(
+    MaterialApp(
+      home: StylistPage(api: api, selectedItem: selectedItem),
+    ),
+  );
   await tester.pumpAndSettle();
 }
 
 void main() {
+  testWidgets('opening with a wardrobe item matches it in selected mode', (
+    tester,
+  ) async {
+    final api = _StylistApi();
+    await _open(tester, api, selectedItem: (id: 12, name: 'Kemeja Hitam'));
+
+    expect(api.requests.single.$1, 'Pasangan untuk Kemeja Hitam');
+    expect(api.requests.single.$2, isNull);
+    expect(api.requests.single.$3, isNull);
+    expect(api.itemIds.single, 12);
+  });
+
   testWidgets(
     'matching reads status first, then explicit preview polls and opens the private image',
     (tester) async {

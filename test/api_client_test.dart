@@ -366,6 +366,27 @@ void main() {
     },
   );
 
+  test('selected matching sends the wardrobe item instead of a mode', () async {
+    FlutterSecureStorage.setMockInitialValues({'auth_token': 'test-token'});
+    Map? sent;
+    final api = ApiClient(
+      client: MockClient((request) async {
+        expect(request.url.path, '/api/v1/outfits/matches/');
+        sent = jsonDecode(request.body) as Map;
+        return http.Response('{}', 200);
+      }),
+    );
+    addTearDown(api.dispose);
+    await api.restoreSession();
+    await api.matchOutfit(
+      prompt: 'Pasangan untuk Kemeja',
+      requestKey: '84450fa9-06ee-4818-be3d-e35eddd1094b',
+      itemId: 12,
+    );
+    expect(sent?['item'], 12);
+    expect(sent?.containsKey('recommendation'), isFalse);
+  });
+
   test('supports PUT, PATCH, DELETE, and multipart requests', () async {
     FlutterSecureStorage.setMockInitialValues({'auth_token': 'tok-123'});
     final methods = <String>[];

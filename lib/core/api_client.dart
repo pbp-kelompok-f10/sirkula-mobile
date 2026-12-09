@@ -146,6 +146,9 @@ class ApiClient extends ChangeNotifier {
     String? recommendation,
     String? conversationId,
     int? version,
+
+    /// Mode "selected": cari pasangan untuk satu pakaian Wardrobe.
+    int? itemId,
   }) {
     final String path;
     if (conversationId == null) {
@@ -157,7 +160,9 @@ class ApiClient extends ChangeNotifier {
     return _postOutfit(path, {
       'prompt': prompt,
       'request_key': requestKey,
-      if (recommendation != null && conversationId == null)
+      if (itemId != null && conversationId == null)
+        'item': itemId
+      else if (recommendation != null && conversationId == null)
         'recommendation': recommendation,
       if (version != null && conversationId != null) 'version': version,
     });
