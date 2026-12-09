@@ -97,8 +97,13 @@ class _OutfitPreviewPanelState extends State<OutfitPreviewPanel>
     } catch (error) {
       if (!_canRead) return;
       setState(() {
+        final code = error is ApiException ? error.code : null;
         if (error is ApiException && error.statusCode == 404) {
           _status = 'stale';
+        } else if (code == 'preview_disabled') {
+          _status = 'disabled';
+        } else if (code == 'preview_limit') {
+          _status = 'limit_reached';
         } else {
           _error = error is ApiException
               ? error.message
