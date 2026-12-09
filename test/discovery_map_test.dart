@@ -7,6 +7,7 @@ class MockDiscoveryApiClient extends ApiClient {
   MockDiscoveryApiClient({this.authenticated = false});
 
   bool authenticated;
+  bool failLocations = false;
   final List<String> requestedPaths = <String>[];
   final List<Map<String, dynamic>> savedPlaces = <Map<String, dynamic>>[];
   int _nextSavedId = 1;
@@ -18,6 +19,9 @@ class MockDiscoveryApiClient extends ApiClient {
   Future<dynamic> get(String path) async {
     requestedPaths.add(path);
     if (path.startsWith('marketplace/map/locations/')) {
+      if (failLocations && path == 'marketplace/map/locations/') {
+        throw const ApiException('Server mati');
+      }
       return [
         {
           'name': 'Jakarta Pusat',
@@ -269,5 +273,180 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(api.savedPlaces, isEmpty);
+  });
+
+  Future<MockDiscoveryApiClient> pumpPage(
+    WidgetTester tester, {
+    bool authenticated = false,
+    void Function(MockDiscoveryApiClient api)? setUp,
+  }) async {
+    tester.view.physicalSize = const Size(430, 1400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final api = MockDiscoveryApiClient(authenticated: authenticated);
+    addTearDown(api.dispose);
+    setUp?.call(api);
+    await tester.pumpWidget(
+      MaterialApp(home: DiscoveryPage(api: api, showMapTiles: false)),
+    );
+    await tester.pumpAndSettle();
+    return api;
+  }
+
+  testWidgets('shows an error and recovers when retried', (tester) async {
+    final api = await pumpPage(tester, setUp: (a) => a.failLocations = true);
+    expect(find.textContaining('tidak dapat dimuat'), findsOneWidget);
+
+    api.failLocations = false;
+    await tester.tap(find.text('Coba lagi'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('2 toko di sekitarmu'), findsOneWidget);
+  });
+
+  testWidgets('picks a predefined region from the location sheet', (
+    tester,
+  ) async {
+    final api = await pumpPage(tester);
+    api.requestedPaths.clear();
+
+    await tester.tap(find.byKey(const Key('discovery-location-picker')));
+    await tester.pumpAndSettle();
+    expect(find.text('Pilih lokasi pencarian'), findsOneWidget);
+
+    await tester.tap(find.text('Depok').last);
+    await tester.pumpAndSettle();
+
+    expect(
+      api.requestedPaths.where((p) => p.startsWith('marketplace/map/nearby/')),
+      isNotEmpty,
+    );
+    expect(api.requestedPaths.any((p) => p.contains('depok')), isTrue);
+  });
+
+  testWidgets('searches an address in the location sheet and picks a result', (
+    tester,
+  ) async {
+    final api = await pumpPage(tester);
+    api.requestedPaths.clear();
+
+    await tester.tap(find.byKey(const Key('discovery-location-picker')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'cikini');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+
+    expect(
+      api.requestedPaths.any((p) => p.startsWith('marketplace/map/geocode/')),
+      isTrue,
+    );
+    expect(find.text('Jl. Cikini Raya, Menteng'), findsOneWidget);
+
+    await tester.tap(find.text('Jl. Cikini Raya, Menteng'));
+    await tester.pumpAndSettle();
+
+    expect(
+      api.requestedPaths.any(
+        (p) => p.startsWith('marketplace/map/nearby/') && p.contains('Cikini'),
+      ),
+      isTrue,
+    );
+  });
+
+  testWidgets('uses the approximate location fallback', (tester) async {
+    final api = await pumpPage(tester);
+    api.requestedPaths.clear();
+
+    await tester.tap(find.byKey(const Key('discovery-location-picker')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Gunakan perkiraan lokasi saya'));
+    await tester.pumpAndSettle();
+
+    expect(
+      api.requestedPaths.where((p) => p.startsWith('marketplace/map/nearby/')),
+      hasLength(1),
+    );
+  });
+
+  testWidgets('filters by search keyword from the filter sheet', (
+    tester,
+  ) async {
+    final api = await pumpPage(tester);
+    api.requestedPaths.clear();
+
+    await tester.tap(find.byKey(const Key('discovery-filter-button')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Contoh: jaket, denim, menteng'),
+      'jaket',
+    );
+    await tester.tap(find.textContaining('Tampilkan'));
+    await tester.pumpAndSettle();
+
+    expect(api.requestedPaths.any((p) => p.contains('q=jaket')), isTrue);
+
+    // Reset mengosongkan kata kunci dan mengembalikan radius default.
+    await tester.tap(find.byKey(const Key('discovery-filter-button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Reset'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Tampilkan'));
+    await tester.pumpAndSettle();
+    expect(api.requestedPaths.last.contains('q=jaket'), isFalse);
+  });
+
+  testWidgets('edits and focuses an existing saved place', (tester) async {
+    final api = await pumpPage(
+      tester,
+      authenticated: true,
+      setUp: (a) => a.savedPlaces.add({
+        'id': 7,
+        'name': 'Rumah',
+        'address_label': 'Jl. Margonda',
+        'notes': '',
+        'latitude': -6.4,
+        'longitude': 106.82,
+      }),
+    );
+    expect(find.text('Rumah'), findsOneWidget);
+
+    api.requestedPaths.clear();
+    await tester.tap(find.text('Rumah'));
+    await tester.pumpAndSettle();
+    expect(
+      api.requestedPaths.where((p) => p.startsWith('marketplace/map/nearby/')),
+      isNotEmpty,
+    );
+
+    await tester.tap(find.byTooltip('Edit Rumah'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).first, 'Rumah Baru');
+    await tester.tap(find.widgetWithText(FilledButton, 'Simpan perubahan'));
+    await tester.pumpAndSettle();
+
+    expect(api.requestedPaths, contains('PUT:marketplace/map/saved-places/7/'));
+    expect(api.savedPlaces.single['name'], 'Rumah Baru');
+  });
+
+  testWidgets('saved places disappear after logging out', (tester) async {
+    final api = await pumpPage(
+      tester,
+      authenticated: true,
+      setUp: (a) => a.savedPlaces.add({
+        'id': 7,
+        'name': 'Rumah',
+        'address_label': 'Jl. Margonda',
+        'notes': '',
+        'latitude': -6.4,
+        'longitude': 106.82,
+      }),
+    );
+    expect(find.text('Rumah'), findsOneWidget);
+
+    api.authenticated = false;
+    api.notifyListeners();
+    await tester.pumpAndSettle();
+
+    expect(find.text('Rumah'), findsNothing);
   });
 }
