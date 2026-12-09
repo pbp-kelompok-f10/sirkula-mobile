@@ -12,6 +12,7 @@ import 'features/profile/profile_page.dart';
 import 'features/transactions/cart_page.dart';
 import 'features/transactions/transactions_page.dart';
 import 'features/wardrobe/wardrobe_page.dart';
+import 'features/profile/welcome_page.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -27,12 +28,18 @@ class SirkulaApp extends StatefulWidget {
 
 class _SirkulaAppState extends State<SirkulaApp> {
   late final ApiClient _api;
+  bool _sessionReady = false;
 
   @override
   void initState() {
     super.initState();
     _api = ApiClient();
-    _api.restoreSession().catchError((Object _) {});
+
+    _api.restoreSession().catchError((Object _) {}).whenComplete(() {
+      if (mounted) {
+        setState(() => _sessionReady = true);
+      }
+    });
   }
 
   @override
@@ -47,7 +54,16 @@ class _SirkulaAppState extends State<SirkulaApp> {
       title: 'Sirkula',
       debugShowCheckedModeBanner: false,
       theme: SirkulaTheme.light,
-      home: AppShell(api: _api),
+      home: !_sessionReady
+          ? const Scaffold(body: Center(child: CircularProgressIndicator()))
+          : AnimatedBuilder(
+              animation: _api,
+              builder: (context, child) {
+                return _api.isAuthenticated
+                    ? AppShell(api: _api)
+                    : WelcomePage(api: _api);
+              },
+            ),
     );
   }
 }

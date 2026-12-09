@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:sirkula_mobile/core/api_client.dart';
 import 'package:sirkula_mobile/core/components/components.dart';
-import 'package:sirkula_mobile/features/marketplace/marketplace_page.dart';
+import 'package:sirkula_mobile/features/marketplace/product_detail_page.dart';
 
 import 'checkout_page.dart';
 import 'data/transactions_repository.dart';
@@ -182,10 +182,11 @@ class _CartPageState extends State<CartPage> {
   }
 
   void _openProduct(CartEntry entry) {
+    final id = int.tryParse('${entry.product['id']}');
+    if (id == null) return;
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) =>
-            ProductDetailPage(api: widget.api, id: entry.product['id']),
+        builder: (_) => ProductDetailPage(api: widget.api, productId: id),
       ),
     );
   }
