@@ -122,3 +122,5 @@ app.*.symbols
 !/dev/ci/**/Gemfile.lock
 # Generated JSON serializers
 *.g.dart
+# Widget Preview related
+.widget_preview/

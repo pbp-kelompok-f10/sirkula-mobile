@@ -13,20 +13,11 @@
   <br>
   <a href="https://flutter.dev"><img alt="Flutter" src="https://img.shields.io/badge/Flutter-3.47.9-3f7a55?style=for-the-badge&labelColor=1c472f&color=3f7a55&logoColor=white&logo=flutter"></a>
   <a href="https://dart.dev"><img alt="Dart" src="https://img.shields.io/badge/Dart-3.13-3f7a55?style=for-the-badge&labelColor=1c472f&color=3f7a55&logoColor=white&logo=dart"></a>
-  <a href="https://m3.material.io"><img alt="Material 3" src="https://img.shields.io/badge/Material-3-3f7a55?style=for-the-badge&labelColor=1c472f&color=3f7a55&logoColor=white&logo=materialdesign"></a>
-  <a href="https://github.com/pbp-kelompok-f10/sirkula-mobile/releases/latest"><img alt="Android" src="https://img.shields.io/badge/Android-APK-3f7a55?style=for-the-badge&labelColor=1c472f&color=3f7a55&logoColor=white&logo=android"></a>
-  <a href="https://docs.flutter.dev/platform-integration/web"><img alt="Flutter Web" src="https://img.shields.io/badge/Web-Flutter_Web-3f7a55?style=for-the-badge&labelColor=1c472f&color=3f7a55&logoColor=white&logo=googlechrome"></a>
   <br>
-  <a href="https://github.com/pbp-kelompok-f10/sirkula"><img alt="Django REST Framework" src="https://img.shields.io/badge/Django_REST-API_v1-3f7a55?style=for-the-badge&labelColor=1c472f&color=3f7a55&logoColor=white&logo=django"></a>
   <a href="https://pub.dev/packages/google_sign_in"><img alt="Google Sign-In" src="https://img.shields.io/badge/Google-OAUTH-3f7a55?style=for-the-badge&labelColor=1c472f&color=3f7a55&logoColor=white&logo=google"></a>
   <a href="https://pub.dev/packages/flutter_map"><img alt="flutter_map" src="https://img.shields.io/badge/Map-flutter_map_+_OSM-3f7a55?style=for-the-badge&labelColor=1c472f&color=3f7a55&logoColor=white&logo=openstreetmap"></a>
-  <a href="#-ai-integration"><img alt="AI Stylist" src="https://img.shields.io/badge/AI_Stylist-Self Made Model (ML) + Gemini-3f7a55?style=for-the-badge&labelColor=1c472f&color=3f7a55&logoColor=white&logo=openai"></a>
+  <a href="#-ai-integration"><img alt="AI Stylist" src="https://img.shields.io/badge/AI_Stylist-Custom ML & Gemini-3f7a55?style=for-the-badge&labelColor=1c472f&color=3f7a55&logoColor=white&logo=openai"></a>
   <br>
-  <a href="https://github.com/pbp-kelompok-f10/sirkula-mobile/commits/main"><img alt="Last commit" src="https://img.shields.io/github/last-commit/pbp-kelompok-f10/sirkula-mobile?style=for-the-badge&labelColor=1c472f&color=3f7a55&logoColor=white&logo=github"></a>
-  <a href="https://github.com/pbp-kelompok-f10/sirkula-mobile/issues"><img alt="Issues" src="https://img.shields.io/github/issues/pbp-kelompok-f10/sirkula-mobile?style=for-the-badge&labelColor=1c472f&color=3f7a55&logoColor=white&logo=github"></a>
-  <a href="https://github.com/pbp-kelompok-f10/sirkula-mobile/pulls"><img alt="Pull requests" src="https://img.shields.io/github/issues-pr/pbp-kelompok-f10/sirkula-mobile?style=for-the-badge&labelColor=1c472f&color=3f7a55&logoColor=white&logo=github"></a>
-  <a href="https://github.com/pbp-kelompok-f10/sirkula-mobile"><img alt="Repo size" src="https://img.shields.io/github/repo-size/pbp-kelompok-f10/sirkula-mobile?style=for-the-badge&labelColor=1c472f&color=3f7a55&logoColor=white&logo=git"></a>
-  <a href="https://github.com/pbp-kelompok-f10/sirkula-mobile/pulls"><img alt="PRs welcome" src="https://img.shields.io/badge/PRs-welcome-3f7a55?style=for-the-badge&labelColor=1c472f&color=3f7a55&logoColor=white&logo=git"></a>
 </p>
 
 <p align="center">
