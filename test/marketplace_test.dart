@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:sirkula_mobile/core/api_client.dart';
 import 'package:sirkula_mobile/features/marketplace/marketplace_page.dart';
 import 'package:sirkula_mobile/features/marketplace/product_detail_page.dart';
@@ -11,6 +12,8 @@ class MockMarketplaceApiClient extends ApiClient {
   bool authenticated;
   bool failCatalog = false;
   bool failSave = false;
+  bool failUpload = false;
+  final multipartCalls = <String>[];
   final List<String> requestedPaths = <String>[];
   final List<Map<String, dynamic>> myProducts = <Map<String, dynamic>>[
     {
@@ -142,6 +145,27 @@ class MockMarketplaceApiClient extends ApiClient {
       return {'id': 99, 'status': 'PENDING'};
     }
     return <String, dynamic>{};
+  }
+
+  @override
+  Future<dynamic> sendMultipart(
+    String method,
+    String path, {
+    Map<String, String> fields = const {},
+    List<http.MultipartFile> files = const [],
+  }) async {
+    multipartCalls.add(
+      '$method $path ${files.map((f) => f.filename).join(',')}',
+    );
+    if (failUpload) throw const ApiException('Upload gagal.');
+    if (path.endsWith('/images/')) {
+      return {'id': 99, 'image': '', 'order': 1};
+    }
+    return {
+      ...myProducts.first,
+      'id': _nextId++,
+      'name': fields['name'] ?? 'Produk',
+    };
   }
 
   @override

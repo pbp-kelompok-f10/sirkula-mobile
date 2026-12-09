@@ -7,6 +7,7 @@ import 'package:sirkula_mobile/features/marketplace/marketplace_models.dart';
 import 'package:sirkula_mobile/features/marketplace/seller_products_page.dart';
 import 'package:sirkula_mobile/features/transactions/cart_page.dart';
 
+import 'helpers/fake_image_picker.dart';
 import 'marketplace_test.dart';
 
 Future<MockMarketplaceApiClient> _pump(
@@ -337,6 +338,89 @@ void main() {
         api.requestedPaths,
         contains('DELETE:marketplace/my/products/1/images/31/'),
       );
+    });
+
+    group('photo picking', () {
+      late FakeImagePicker picker;
+      setUp(() => picker = installFakeImagePicker());
+
+      testWidgets('uploads the chosen main photo together with the product', (
+        tester,
+      ) async {
+        picker.willPickPng('foto.jpg');
+        final api = await _pump(tester, (api) => ProductFormPage(api: api));
+
+        await _tap(tester, find.text('Pilih Foto Utama'));
+        expect(find.text('Ganti Foto (foto.jpg)'), findsOneWidget);
+
+        await tester.enterText(
+          find.widgetWithText(TextFormField, 'Nama Produk'),
+          'Hoodie',
+        );
+        await tester.enterText(
+          find.widgetWithText(TextFormField, 'Harga (Rp)'),
+          '100000',
+        );
+        await _tap(tester, find.text('Simpan Produk'));
+
+        expect(api.multipartCalls, ['POST marketplace/my/products/ foto.jpg']);
+      });
+
+      testWidgets('keeps the form unchanged when picking is cancelled', (
+        tester,
+      ) async {
+        picker.next = null;
+        await _pump(tester, (api) => ProductFormPage(api: api));
+
+        await _tap(tester, find.text('Pilih Foto Utama'));
+
+        expect(picker.pickCount, 1);
+        expect(find.text('Pilih Foto Utama'), findsOneWidget);
+      });
+
+      testWidgets('adds a gallery photo to an existing product', (
+        tester,
+      ) async {
+        picker.willPick('galeri.png', 10);
+        final product = MarketplaceProduct.fromJson({
+          ..._barterProduct(1, 'Tracksuit Jacket'),
+          'listing_type': 'THRIFT',
+          'price': '150000',
+        });
+        final api = await _pump(
+          tester,
+          (api) => ProductFormPage(api: api, existing: product),
+        );
+        expect(find.byIcon(Icons.close), findsNothing);
+
+        await _tap(tester, find.text('Tambah Foto'));
+
+        expect(api.multipartCalls, [
+          'POST marketplace/my/products/1/images/ galeri.png',
+        ]);
+        expect(find.byIcon(Icons.close), findsOneWidget);
+      });
+
+      testWidgets('shows the error when a gallery upload fails', (
+        tester,
+      ) async {
+        picker.willPick('galeri.png', 10);
+        final product = MarketplaceProduct.fromJson({
+          ..._barterProduct(1, 'Tracksuit Jacket'),
+          'listing_type': 'THRIFT',
+          'price': '150000',
+        });
+        await _pump(
+          tester,
+          (api) => ProductFormPage(api: api, existing: product),
+          setUp: (api) => api.failUpload = true,
+        );
+
+        await _tap(tester, find.text('Tambah Foto'));
+
+        expect(find.text('Upload gagal.'), findsOneWidget);
+        expect(find.byIcon(Icons.close), findsNothing);
+      });
     });
   });
 }

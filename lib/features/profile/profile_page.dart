@@ -120,7 +120,6 @@ class _ProfilePageState extends State<ProfilePage> {
       });
 
       final result = await widget.api.uploadAvatar(bytes, image.name);
-      debugPrint('HASIL UPLOAD AVATAR: $result');
 
       if (result is! Map) {
         throw const FormatException('Format profil tidak dikenali.');

@@ -1,5 +1,10 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'helpers/fake_image_picker.dart';
+
 import 'package:sirkula_mobile/core/api_client.dart';
 import 'package:sirkula_mobile/features/profile/profile_page.dart';
 
@@ -9,6 +14,8 @@ class FakeProfileApi extends ApiClient {
   bool authenticated;
   Object? profileError;
   bool logoutCalled = false;
+  ApiException? uploadError;
+  final uploads = <String>[];
   final patches = <Map<String, dynamic>>[];
   int profileRequests = 0;
 
@@ -37,6 +44,13 @@ class FakeProfileApi extends ApiClient {
     expect(path, 'accounts/profile/');
     patches.add(data);
     profile = {...profile, ...data};
+    return profile;
+  }
+
+  @override
+  Future<dynamic> uploadAvatar(Uint8List bytes, String filename) async {
+    uploads.add(filename);
+    if (uploadError != null) throw uploadError!;
     return profile;
   }
 
@@ -154,5 +168,55 @@ void main() {
 
     expect(find.text('Masuk untuk melihat profil.'), findsOneWidget);
     expect(guest.profileRequests, 0);
+  });
+
+  group('avatar', () {
+    late FakeImagePicker picker;
+    setUp(() => picker = installFakeImagePicker());
+
+    Future<void> tapAvatar(WidgetTester tester) async {
+      await tester.tap(find.byType(CircleAvatar).first);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('uploads the chosen photo', (tester) async {
+      picker.willPick('me.jpg', 1024);
+      await _pump(tester, api);
+
+      await tapAvatar(tester);
+
+      expect(api.uploads, ['me.jpg']);
+      expect(find.text('Foto profil berhasil diperbarui!'), findsOneWidget);
+    });
+
+    testWidgets('does nothing when picking is cancelled', (tester) async {
+      picker.next = null;
+      await _pump(tester, api);
+
+      await tapAvatar(tester);
+
+      expect(picker.pickCount, 1);
+      expect(api.uploads, isEmpty);
+    });
+
+    testWidgets('rejects photos larger than 2 MB', (tester) async {
+      picker.willPick('besar.jpg', 2 * 1024 * 1024 + 1);
+      await _pump(tester, api);
+
+      await tapAvatar(tester);
+
+      expect(api.uploads, isEmpty);
+      expect(find.text('Ukuran foto maksimal 2 MB.'), findsOneWidget);
+    });
+
+    testWidgets('shows an error when the upload fails', (tester) async {
+      picker.willPick('me.jpg', 1024);
+      api.uploadError = const ApiException('Server menolak foto.');
+      await _pump(tester, api);
+
+      await tapAvatar(tester);
+
+      expect(find.textContaining('Gagal mengunggah foto'), findsOneWidget);
+    });
   });
 }
