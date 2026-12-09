@@ -30,7 +30,11 @@ class FakeAuthApi extends ApiClient {
   final registerCalls = <Map<String, String>>[];
 
   @override
-  Future<void> login(String email, String password) async {
+  Future<void> login(
+    String email,
+    String password, {
+    bool remember = true,
+  }) async {
     loginCalls.add((email, password));
     if (loginError != null) throw loginError!;
   }

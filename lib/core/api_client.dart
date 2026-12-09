@@ -69,7 +69,27 @@ class ApiClient extends ChangeNotifier {
     if (_token == token) return;
     _token = token;
     _sessionRevision++;
+    _currentUsername = null;
     notifyListeners();
+  }
+
+  Future<String?>? _currentUsername;
+
+  /// Username akun yang sedang login, diambil sekali per sesi dari profil.
+  /// `null` bila belum login atau profil gagal dimuat.
+  Future<String?> currentUsername() {
+    if (!isAuthenticated) return Future.value(null);
+    final revision = _sessionRevision;
+    return _currentUsername ??= () async {
+      try {
+        final profile = await get('accounts/profile/');
+        final username = profile is Map ? profile['username'] : null;
+        return username is String && username.isNotEmpty ? username : null;
+      } catch (_) {
+        if (revision == _sessionRevision) _currentUsername = null;
+        return null;
+      }
+    }();
   }
 
   Future<Uint8List> getWardrobePhoto(int photoId) => _getPrivateImage(
@@ -600,7 +620,13 @@ class ApiClient extends ChangeNotifier {
     return 'Permintaan gagal ($statusCode).';
   }
 
-  Future<void> login(String email, String password) async {
+  /// [remember] `false`: token hanya disimpan di memori sehingga sesi
+  /// berakhir saat aplikasi ditutup.
+  Future<void> login(
+    String email,
+    String password, {
+    bool remember = true,
+  }) async {
     final result = await post('accounts/login/', {
       'email': email,
       'password': password,
@@ -612,7 +638,11 @@ class ApiClient extends ChangeNotifier {
       throw const ApiException('Respons login tidak memiliki token.');
     }
 
-    await _storage.write(key: 'auth_token', value: token);
+    if (remember) {
+      await _storage.write(key: 'auth_token', value: token);
+    } else {
+      await _storage.delete(key: 'auth_token');
+    }
     // Keranjang milik pengguna sebelumnya tidak boleh terbawa.
     _sessionId = null;
     await _saveSession();
@@ -651,12 +681,21 @@ class ApiClient extends ChangeNotifier {
     return result is Map && result['created'] == true;
   }
 
+  /// Sesi lokal selalu dibersihkan, termasuk saat token sudah tidak valid
+  /// di server (401) atau server tidak dapat dihubungi.
   Future<void> logout() async {
-    await post('accounts/logout/', {});
-    await _storage.delete(key: 'auth_token');
-    _sessionId = null;
-    await _saveSession();
-    _setToken(null);
+    try {
+      await post('accounts/logout/', {});
+    } catch (_) {
+      // Server menolak atau tidak terjangkau; tetap keluar secara lokal.
+    } finally {
+      try {
+        await _storage.delete(key: 'auth_token');
+      } catch (_) {}
+      _sessionId = null;
+      await _saveSession();
+      _setToken(null);
+    }
   }
 
   Future<dynamic> register({
