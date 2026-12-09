@@ -41,6 +41,10 @@ class GoogleOAuthService {
   final String _serverClientId;
   final String _webClientId;
   GoogleSignIn? _googleSignIn;
+  bool _webInitialized = false;
+  Future<bool>? _webInitFuture;
+
+  bool get isWebReady => _webInitialized;
 
   GoogleSignIn _resolveClient() {
     if (_googleSignIn != null) return _googleSignIn!;
@@ -64,10 +68,31 @@ class GoogleOAuthService {
     return _googleSignIn!;
   }
 
-  /// Memastikan instance [GoogleSignIn] sudah terinisialisasi (penting di Web
-  /// sebelum `renderButton()` ditampilkan agar `clientId` terbaca).
-  void ensureInitialized() {
-    _resolveClient();
+  /// Memastikan plugin [GoogleSignIn] sudah memanggil `initWithParams()`
+  /// sebelum `renderButton()` ditampilkan di Flutter Web.
+  /// Mengembalikan `true` jika tombol GIS Web siap dirender.
+  Future<bool> ensureInitialized() {
+    if (!kIsWeb) {
+      _resolveClient();
+      return Future<bool>.value(true);
+    }
+    if (_webInitialized) return Future<bool>.value(true);
+    return _webInitFuture ??= _initWeb();
+  }
+
+  Future<bool> _initWeb() async {
+    try {
+      final client = _resolveClient();
+      // Memicu `GoogleSignIn._ensureInitialized()` -> `initWithParams()` dan
+      // menghubungkan `userDataEvents` ke `onCurrentUserChanged` tanpa
+      // memunculkan prompt One-Tap otomatis.
+      await client.isSignedIn();
+      _webInitialized = true;
+      return true;
+    } catch (_) {
+      _webInitFuture = null;
+      return false;
+    }
   }
 
   /// Stream hasil autentikasi dari tombol GIS resmi di Flutter Web.
@@ -88,6 +113,11 @@ class GoogleOAuthService {
 
   /// Membuka alur Google Sign-In. Mengembalikan `null` jika pengguna membatalkan.
   Future<GoogleOAuthTokens?> signIn() async {
+    if (kIsWeb && !await ensureInitialized()) {
+      throw const ApiException(
+        'Google Sign-In belum dikonfigurasi untuk Web. Atur GOOGLE_WEB_CLIENT_ID terlebih dahulu.',
+      );
+    }
     final client = _resolveClient();
     try {
       final account = await client.signIn();

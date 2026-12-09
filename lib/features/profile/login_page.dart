@@ -28,6 +28,7 @@ class _LoginPageState extends State<LoginPage> {
   bool _hidePassword = true;
   bool _busy = false;
   bool _googleBusy = false;
+  bool _webButtonReady = false;
   String? _error;
 
   bool get _anyBusy => _busy || _googleBusy;
@@ -36,7 +37,7 @@ class _LoginPageState extends State<LoginPage> {
   void initState() {
     super.initState();
     if (kIsWeb) {
-      _googleAuth.ensureInitialized();
+      _webButtonReady = _googleAuth.isWebReady;
       _webAuthSub = _googleAuth.onWebSignIn.listen(
         _completeGoogleAuth,
         onError: (_) {
@@ -45,6 +46,14 @@ class _LoginPageState extends State<LoginPage> {
           }
         },
       );
+      unawaited(_initWebGoogleSignIn());
+    }
+  }
+
+  Future<void> _initWebGoogleSignIn() async {
+    final ready = await _googleAuth.ensureInitialized();
+    if (mounted && ready && !_webButtonReady) {
+      setState(() => _webButtonReady = true);
     }
   }
 
@@ -120,7 +129,7 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   Widget _buildGoogleButton() {
-    if (kIsWeb && !_googleBusy) {
+    if (kIsWeb && !_googleBusy && _webButtonReady) {
       final webButton = buildGoogleWebButton(isRegister: false);
       if (webButton != null) {
         return Center(child: SizedBox(height: 44, child: webButton));
