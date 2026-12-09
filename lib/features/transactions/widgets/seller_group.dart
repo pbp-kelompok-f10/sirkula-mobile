@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:sirkula_mobile/core/components/components.dart';
 
-/// Kotak barang dari satu penjual: nama penjual dan tombol "Chat" di atas,
+/// Kotak barang dari satu penjual: nama penjual (dan tombol "Chat" bila
+/// [onChat] diisi) di atas,
 /// lalu daftar barangnya.
 class SellerGroup extends StatelessWidget {
   const SellerGroup({
@@ -54,26 +55,30 @@ class SellerGroup extends StatelessWidget {
                   ),
                 ),
               ),
-              OutlinedButton(
-                onPressed: onChat,
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: SirkulaColors.primary,
-                  visualDensity: VisualDensity.compact,
-                  // Tema global membuat tombol selebar layar; di sini
-                  // cukup selebar teksnya.
-                  minimumSize: const Size(72, 36),
-                  side: const BorderSide(color: Color(0xffdfe6da), width: 1.5),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(SirkulaRadius.md),
+              if (onChat != null)
+                OutlinedButton(
+                  onPressed: onChat,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: SirkulaColors.primary,
+                    visualDensity: VisualDensity.compact,
+                    // Tema global membuat tombol selebar layar; di sini
+                    // cukup selebar teksnya.
+                    minimumSize: const Size(72, 36),
+                    side: const BorderSide(
+                      color: Color(0xffdfe6da),
+                      width: 1.5,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(SirkulaRadius.md),
+                    ),
+                    textStyle: const TextStyle(
+                      fontFamily: 'Poppins',
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
-                  textStyle: const TextStyle(
-                    fontFamily: 'Poppins',
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
+                  child: const Text('Chat'),
                 ),
-                child: const Text('Chat'),
-              ),
             ],
           ),
           const SizedBox(height: SirkulaSpacing.sm),
