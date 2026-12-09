@@ -5,16 +5,37 @@
 </p>
 
 <p align="center">
-  <b>PBP Final Project — Kelompok F10</b>
+  <a href="https://github.com/pbp-kelompok-f10/sirkula-mobile/actions/workflows/cicd.yml"><img alt="CI/CD" src="https://img.shields.io/github/actions/workflow/status/pbp-kelompok-f10/sirkula-mobile/cicd.yml?branch=main&label=CI%2FCD&style=for-the-badge&labelColor=1c472f&color=3f7a55&logoColor=white&logo=githubactions"></a>
+  <a href="https://github.com/pbp-kelompok-f10/sirkula-mobile/releases/latest"><img alt="Latest APK" src="https://img.shields.io/github/v/release/pbp-kelompok-f10/sirkula-mobile?label=APK&style=for-the-badge&labelColor=1c472f&color=3f7a55&logoColor=white&logo=android"></a>
+  <a href="https://github.com/pbp-kelompok-f10/sirkula-mobile/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/pbp-kelompok-f10/sirkula-mobile/total?label=downloads&style=for-the-badge&labelColor=1c472f&color=3f7a55&logoColor=white&logo=github"></a>
+  <br>
+  <a href="https://flutter.dev"><img alt="Flutter" src="https://img.shields.io/badge/Flutter-3.47.9-3f7a55?style=for-the-badge&labelColor=1c472f&color=3f7a55&logoColor=white&logo=flutter"></a>
+  <a href="https://dart.dev"><img alt="Dart" src="https://img.shields.io/badge/Dart-3.13-3f7a55?style=for-the-badge&labelColor=1c472f&color=3f7a55&logoColor=white&logo=dart"></a>
+  <a href="https://m3.material.io"><img alt="Material 3" src="https://img.shields.io/badge/Material-3-3f7a55?style=for-the-badge&labelColor=1c472f&color=3f7a55&logoColor=white&logo=materialdesign"></a>
+  <a href="https://github.com/pbp-kelompok-f10/sirkula-mobile/releases/latest"><img alt="Android" src="https://img.shields.io/badge/Android-APK-3f7a55?style=for-the-badge&labelColor=1c472f&color=3f7a55&logoColor=white&logo=android"></a>
+  <a href="https://docs.flutter.dev/platform-integration/web"><img alt="Flutter Web" src="https://img.shields.io/badge/Web-Flutter_Web-3f7a55?style=for-the-badge&labelColor=1c472f&color=3f7a55&logoColor=white&logo=googlechrome"></a>
+  <br>
+  <a href="https://github.com/pbp-kelompok-f10/sirkula"><img alt="Django REST Framework" src="https://img.shields.io/badge/Django_REST-API_v1-3f7a55?style=for-the-badge&labelColor=1c472f&color=3f7a55&logoColor=white&logo=django"></a>
+  <a href="https://pub.dev/packages/google_sign_in"><img alt="Google Sign-In" src="https://img.shields.io/badge/Google-Sign----In-3f7a55?style=for-the-badge&labelColor=1c472f&color=3f7a55&logoColor=white&logo=google"></a>
+  <a href="https://pub.dev/packages/flutter_map"><img alt="flutter_map" src="https://img.shields.io/badge/Map-flutter_map_+_OSM-3f7a55?style=for-the-badge&labelColor=1c472f&color=3f7a55&logoColor=white&logo=openstreetmap"></a>
+  <a href="#-ai-integration"><img alt="AI Stylist" src="https://img.shields.io/badge/AI_Stylist-OpenRouter-3f7a55?style=for-the-badge&labelColor=1c472f&color=3f7a55&logoColor=white&logo=openai"></a>
+  <br>
+  <a href="https://github.com/pbp-kelompok-f10/sirkula-mobile/commits/main"><img alt="Last commit" src="https://img.shields.io/github/last-commit/pbp-kelompok-f10/sirkula-mobile?style=for-the-badge&labelColor=1c472f&color=3f7a55&logoColor=white&logo=github"></a>
+  <a href="https://github.com/pbp-kelompok-f10/sirkula-mobile/issues"><img alt="Issues" src="https://img.shields.io/github/issues/pbp-kelompok-f10/sirkula-mobile?style=for-the-badge&labelColor=1c472f&color=3f7a55&logoColor=white&logo=github"></a>
+  <a href="https://github.com/pbp-kelompok-f10/sirkula-mobile/pulls"><img alt="Pull requests" src="https://img.shields.io/github/issues-pr/pbp-kelompok-f10/sirkula-mobile?style=for-the-badge&labelColor=1c472f&color=3f7a55&logoColor=white&logo=github"></a>
+  <a href="https://github.com/pbp-kelompok-f10/sirkula-mobile"><img alt="Repo size" src="https://img.shields.io/github/repo-size/pbp-kelompok-f10/sirkula-mobile?style=for-the-badge&labelColor=1c472f&color=3f7a55&logoColor=white&logo=git"></a>
+  <a href="https://github.com/pbp-kelompok-f10/sirkula-mobile/pulls"><img alt="PRs welcome" src="https://img.shields.io/badge/PRs-welcome-3f7a55?style=for-the-badge&labelColor=1c472f&color=3f7a55&logoColor=white&logo=git"></a>
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Flutter-02569B?style=flat&logo=flutter&logoColor=white" alt="Flutter">
-  <img src="https://img.shields.io/badge/Dart-0175C2?style=flat&logo=dart&logoColor=white" alt="Dart">
-  <img src="https://img.shields.io/badge/Django-092E20?style=flat&logo=django&logoColor=white" alt="Django">
-  <img src="https://img.shields.io/badge/Django_REST-ff1709?style=flat&logo=django&logoColor=white" alt="Django REST Framework">
-  <img src="https://img.shields.io/badge/PostgreSQL-4169E1?style=flat&logo=postgresql&logoColor=white" alt="PostgreSQL">
+  <a href="https://youtu.be/n4m08gA4MXA">
+    <img src="https://img.youtube.com/vi/n4m08gA4MXA/hqdefault.jpg" alt="Video demo Sirkula" width="640">
+  </a>
+  <br>
+  <sub>▶️ <b><a href="https://youtu.be/n4m08gA4MXA">Tonton video demo Sirkula di YouTube</a></b></sub>
 </p>
+
+<p align="center"><b>PBP Final Project — Kelompok F10</b><br><a href="https://github.com/pbp-kelompok-f10/sirkula-mobile/releases/latest">⬇️ Unduh APK terbaru</a></p>
 
 ## 📖 Tentang Sirkula
 
@@ -64,7 +85,14 @@ Aplikasi mobile menggunakan backend Django dari [Sirkula Web App](https://github
 
 Fitur-fitur tersebut dikembangkan secara bertahap dan dapat mengalami penyesuaian selama proses implementasi.
 
-Aplikasi Flutter saat ini menyediakan halaman untuk ketujuh modul melalui navigation drawer. Marketplace mendukung pencarian dan detail produk; Discovery menampilkan hasil pencarian lokasi dan radius dalam daftar, belum berupa peta interaktif. Wardrobe, transaksi, dan barter menampilkan data pengguna; AI Stylist menampilkan pencocokan outfit, status preview, dan riwayat. Profil mendukung login dan logout. Operasi lain yang tersedia di API belum semuanya tersedia di aplikasi.
+Yang sudah tersedia di aplikasi:
+
+- **Akun:** registrasi, login email/password, login Google (Android dan Web), ganti password, dan unggah avatar.
+- **Marketplace:** katalog, pencarian, detail, ulasan, serta tambah, ubah, dan hapus produk sendiri.
+- **Discovery Map:** peta interaktif (flutter_map + OpenStreetMap) dengan pencarian lokasi, radius, dan geocoding.
+- **Transaksi:** keranjang, checkout, riwayat pesanan, dan notifikasi. Tidak ada payment gateway; pesanan **langsung lunas** saat checkout, dan stok kembali bila pesanan dibatalkan.
+- **Barter:** membuat penawaran dan menjalankan alurnya sampai barang diterima.
+- **Wardrobe dan AI Stylist:** kelola pakaian dan kategori, cocokkan outfit, lalu buat preview gambar outfit dengan AI.
 
 ## 🛠️ Tech Stack
 
@@ -76,8 +104,11 @@ Sirkula menggunakan arsitektur **client-server**, dengan Flutter sebagai mobile 
 |---|---|
 | **Flutter & Dart** | Framework utama pengembangan aplikasi mobile lintas platform. |
 | **Material Design 3** | Fondasi design system dan komponen antarmuka. |
-| **NavigationDrawer** | Navigasi antarhalaman modul. |
 | **http** | HTTP client untuk komunikasi dengan REST API. |
+| **json_serializable + build_runner** | Generate model JSON (`*.g.dart`, tidak di-commit). |
+| **flutter_map + latlong2** | Peta interaktif Discovery Map. |
+| **image_picker / file_selector** | Memilih foto produk, wardrobe, dan avatar. |
+| **google_sign_in** | Login Google di Android dan Web. |
 | **flutter_secure_storage** | Penyimpanan kredensial autentikasi secara aman. |
 | **ChangeNotifier** | Memperbarui halaman saat status autentikasi berubah. |
 
@@ -110,7 +141,7 @@ Pendekatan ini menjaga kredensial layanan AI tetap berada di sisi server dan mem
 │                                         │
 │  UI / Widgets       Material Design 3   │
 │  State              ChangeNotifier      │
-│  Navigation         NavigationDrawer    │
+│  Maps               flutter_map + OSM   │
 │  Networking         http                │
 └─────────────────────┬───────────────────┘
                       │
@@ -153,8 +184,9 @@ sirkula-mobile/
 ├── web/
 ├── lib/
 │   ├── main.dart
-│   ├── core/api_client.dart
+│   ├── core/            # ApiClient, Google OAuth, theme, layout, components
 │   └── features/
+│       ├── home/
 │       ├── marketplace/
 │       ├── discovery/
 │       ├── wardrobe/
@@ -163,7 +195,9 @@ sirkula-mobile/
 │       ├── bartering/
 │       └── profile/
 ├── logo/
-├── test/
+├── test/                # Unit & widget test
+├── test_live/           # Integration test ke backend sungguhan
+├── .github/workflows/   # CI/CD: analyze, test, build APK, publish Release
 ├── pubspec.yaml
 └── README.md
 ```
@@ -247,14 +281,37 @@ cp .env.example .env
 Copy-Item .env.example .env
 ```
 
-Sesuaikan konfigurasi database, secret key, dan layanan eksternal berdasarkan kebutuhan environment.
+Isi `.env` sesuai kebutuhan. Variabel penting untuk aplikasi mobile:
 
-Jalankan migrasi dan development server:
+| Variable | Kegunaan |
+|---|---|
+| `DEBUG=True`, `PRODUCTION=False` | Mode pengembangan lokal (SQLite). |
+| `CORS_ALLOW_LOCALHOST=True` | Mengizinkan Flutter Web di `localhost` mengakses API. |
+| `GOOGLE_OAUTH_CLIENT_IDS` | Client ID Google untuk login Google. |
+| `WARDROBE_API_URL`, `WARDROBE_SECRET` | Layanan AI Stylist. Secret hanya ada di backend, **tidak pernah** di aplikasi Flutter. |
+
+Tidak ada konfigurasi pembayaran: checkout langsung menandai pesanan sebagai lunas.
+
+Jalankan migrasi, isi data demo, lalu jalankan server:
 
 ```bash
 python manage.py migrate
+python manage.py seed_demo
 python manage.py runserver
 ```
+
+`seed_demo` membuat akun demo beserta produk marketplace dan kategori wardrobe. Perintah ini aman dijalankan berulang kali.
+
+| Akun | Toko | Produk |
+|---|---|---|
+| `sirkula.demo@example.com` | Toko Sirkula (Depok) | 30 |
+| `penguji1@example.com` | Penguji Satu (Depok) | 10 |
+| `penguji2@example.com` | Penguji Dua (Jakarta Selatan) | 10 |
+
+Password default: `Sirkula-Uji-2026` (ubah dengan `--password`).
+
+> [!IMPORTANT]
+> Setiap redeploy di PWS mengosongkan database. Setelah build PWS selesai, jalankan `python manage.py seed_demo` di terminal PWS.
 
 Backend secara default dapat diakses melalui:
 
@@ -304,8 +361,13 @@ flutter run \
 
 Untuk perangkat fisik, gunakan alamat backend yang dapat diakses melalui jaringan perangkat tersebut. Pastikan konfigurasi Django `ALLOWED_HOSTS`, jaringan, dan kebijakan HTTP/HTTPS platform telah disesuaikan. HTTP lokal diizinkan pada build debug Android; gunakan HTTPS untuk produksi.
 
+Untuk Flutter Web:
 
-Flutter Web memerlukan konfigurasi CORS di backend jika dijalankan pada origin yang berbeda. Backend PWS yang ada belum menyediakannya secara default.
+```bash
+flutter run -d chrome --web-port 5000
+```
+
+Backend sudah mengizinkan origin `localhost`/`127.0.0.1` lewat `CORS_ALLOW_LOCALHOST`. Untuk origin lain, tambahkan ke `CORS_ALLOWED_ORIGINS`.
 
 ### 4. Build Android Application
 
@@ -321,7 +383,7 @@ Untuk menghasilkan Android App Bundle:
 flutter build appbundle --release
 ```
 
-Build release memerlukan konfigurasi signing dan environment produksi yang sesuai sebelum didistribusikan.
+Tidak perlu build manual untuk mencoba aplikasi. Setiap push ke `main` dijalankan GitHub Actions (analyze → test → build APK), lalu APK-nya dipublikasikan otomatis ke [Releases](https://github.com/pbp-kelompok-f10/sirkula-mobile/releases/latest).
 
 ## 🔌 API Integration
 Prefix: `/api/v1/`, di mana `{id}` adalah ID objek dan `{uuid}` adalah ID percakapan.
@@ -349,7 +411,7 @@ Prefix: `/api/v1/`, di mana `{id}` adalah ID objek dan `{uuid}` adalah ID percak
 | AI Stylist | `GET` | `outfits/conversations/{uuid}/preview/image/` | Mengambil gambar preview |
 | Transaksi | `GET`, `DELETE` | `transactions/cart/` | Melihat atau mengosongkan keranjang |
 | Transaksi | `POST`, `DELETE` | `transactions/cart/items/{id}/` | Menambah atau menghapus produk di keranjang |
-| Transaksi | `POST` | `transactions/checkout/` | Membuat pesanan dan pembayaran |
+| Transaksi | `POST` | `transactions/checkout/` | Membuat pesanan (langsung lunas, tanpa payment gateway) |
 | Transaksi | `GET` | `transactions/orders/`, `transactions/orders/{id}/` | Daftar dan detail pesanan |
 | Transaksi | `POST` | `transactions/orders/{id}/status/`, `transactions/orders/{id}/payment-status/` | Memperbarui status atau memeriksa pembayaran |
 | Transaksi | `GET`, `POST` | `transactions/notifications/` (`GET`), `transactions/notifications/{id}/read/` (`POST`) | Notifikasi transaksi |
@@ -364,7 +426,7 @@ Mix and Match di Flutter membutuhkan backend Django yang sudah menyediakan `POST
 
 Login menerima `email` dan `password`, lalu mengembalikan `token`. Kirim `Authorization: Token <token>` pada request yang memerlukan autentikasi, gunakan HTTPS di prod dan pastikan token aman. Token DRF tidak memiliki masa kedaluwarsa bawaan dan satu akun menggunakan satu token. Session Django juga didukung dengan CSRF untuk request yang mengubah data.
 
-Keranjang memakai session Django, sehingga klien harus mempertahankan cookie session selain token. Endpoint privat membatasi data berdasarkan pengguna atau perannya. Pencarian geocoding, pembayaran Midtrans, dan AI Stylist bergantung pada konfigurasi serta ketersediaan layanan eksternal.
+Keranjang memakai session Django, sehingga klien harus mempertahankan cookie session selain token. Endpoint privat membatasi data berdasarkan pengguna atau perannya. Pencarian geocoding dan AI Stylist bergantung pada konfigurasi serta ketersediaan layanan eksternal.
 
 ## 🧪 Testing & Quality Assurance
 
@@ -381,8 +443,20 @@ flutter analyze
 Unit dan widget testing:
 
 ```bash
+dart run build_runner build --delete-conflicting-outputs
 flutter test
 ```
+
+Integration test ke backend sungguhan (default: PWS). Jalankan `seed_demo` dulu:
+
+```bash
+flutter test test_live \
+  --dart-define=LIVE_EMAIL_1=penguji1@example.com \
+  --dart-define=LIVE_EMAIL_2=penguji2@example.com \
+  --dart-define=LIVE_PASSWORD=Sirkula-Uji-2026
+```
+
+Tambahkan `--dart-define=LIVE_PREVIEW=true` untuk ikut menguji preview AI (memakai kuota), atau `--dart-define=API_BASE_URL=http://127.0.0.1:8000` untuk backend lokal.
 
 
 ### Django
@@ -405,7 +479,9 @@ Backend tests:
 python manage.py test
 ```
 
-Pengujian backend dan mobile direncanakan diintegrasikan dalam GitHub Actions untuk mendeteksi regresi sebelum perubahan digabungkan ke branch utama.
+### CI/CD
+
+Workflow [`cicd.yml`](.github/workflows/cicd.yml) berjalan pada setiap push ke `main` (atau manual lewat *Run workflow*): `build_runner`, `flutter analyze`, `flutter test`, dan build Flutter Web, lalu membangun APK release dan memublikasikannya ke GitHub Releases dengan tag `build-<nomor run>`.
 
 ## 🔐 Security Considerations
 
@@ -440,7 +516,10 @@ Melalui pendekatan berbasis lokasi, Sirkula juga berupaya mendukung interaksi da
 
 ## 🔗 Project Links
 
-- **Repository:** https://github.com/pbp-kelompok-f10/sirkula-mobile
+- **Video demo:** https://youtu.be/n4m08gA4MXA
+- **APK terbaru:** https://github.com/pbp-kelompok-f10/sirkula-mobile/releases/latest
+- **Backend (Django):** https://github.com/pbp-kelompok-f10/sirkula
+- **Deployment PWS:** https://zayyan-ramadzaki-sirkula.pws.cs.ui.ac.id
 - **Figma:** https://www.figma.com/design/TyoL1i8RIAmSWF3XUgPpNu/PBP-ZBMRI
 
 
