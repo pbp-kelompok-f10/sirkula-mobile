@@ -18,9 +18,9 @@
   <a href="https://docs.flutter.dev/platform-integration/web"><img alt="Flutter Web" src="https://img.shields.io/badge/Web-Flutter_Web-3f7a55?style=for-the-badge&labelColor=1c472f&color=3f7a55&logoColor=white&logo=googlechrome"></a>
   <br>
   <a href="https://github.com/pbp-kelompok-f10/sirkula"><img alt="Django REST Framework" src="https://img.shields.io/badge/Django_REST-API_v1-3f7a55?style=for-the-badge&labelColor=1c472f&color=3f7a55&logoColor=white&logo=django"></a>
-  <a href="https://pub.dev/packages/google_sign_in"><img alt="Google Sign-In" src="https://img.shields.io/badge/Google-Sign----In-3f7a55?style=for-the-badge&labelColor=1c472f&color=3f7a55&logoColor=white&logo=google"></a>
+  <a href="https://pub.dev/packages/google_sign_in"><img alt="Google Sign-In" src="https://img.shields.io/badge/Google-OAUTH-3f7a55?style=for-the-badge&labelColor=1c472f&color=3f7a55&logoColor=white&logo=google"></a>
   <a href="https://pub.dev/packages/flutter_map"><img alt="flutter_map" src="https://img.shields.io/badge/Map-flutter_map_+_OSM-3f7a55?style=for-the-badge&labelColor=1c472f&color=3f7a55&logoColor=white&logo=openstreetmap"></a>
-  <a href="#-ai-integration"><img alt="AI Stylist" src="https://img.shields.io/badge/AI_Stylist-OpenRouter-3f7a55?style=for-the-badge&labelColor=1c472f&color=3f7a55&logoColor=white&logo=openai"></a>
+  <a href="#-ai-integration"><img alt="AI Stylist" src="https://img.shields.io/badge/AI_Stylist-Self Made Model (ML) + Gemini-3f7a55?style=for-the-badge&labelColor=1c472f&color=3f7a55&logoColor=white&logo=openai"></a>
   <br>
   <a href="https://github.com/pbp-kelompok-f10/sirkula-mobile/commits/main"><img alt="Last commit" src="https://img.shields.io/github/last-commit/pbp-kelompok-f10/sirkula-mobile?style=for-the-badge&labelColor=1c472f&color=3f7a55&logoColor=white&logo=github"></a>
   <a href="https://github.com/pbp-kelompok-f10/sirkula-mobile/issues"><img alt="Issues" src="https://img.shields.io/github/issues/pbp-kelompok-f10/sirkula-mobile?style=for-the-badge&labelColor=1c472f&color=3f7a55&logoColor=white&logo=github"></a>
