@@ -5,6 +5,7 @@ import 'package:sirkula_mobile/core/api_client.dart';
 import 'package:sirkula_mobile/features/discovery/discovery_map_canvas.dart';
 import 'package:sirkula_mobile/features/discovery/discovery_models.dart';
 import 'package:sirkula_mobile/features/discovery/discovery_repository.dart';
+import 'package:sirkula_mobile/features/marketplace/marketplace_page.dart';
 
 class DiscoveryFilterSelection {
   const DiscoveryFilterSelection({
@@ -1166,6 +1167,27 @@ void showListingDetailSheet(
                 ),
               ),
             ],
+            const SizedBox(height: 16),
+            // Listing peta terpisah dari produk Marketplace; cari yang serupa.
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: () {
+                  final navigator = Navigator.of(context);
+                  navigator.pop();
+                  navigator.push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => MarketplacePage(
+                        api: api,
+                        initialQuery: listing.title,
+                      ),
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.storefront_outlined, size: 18),
+                label: const Text('Cari di Marketplace'),
+              ),
+            ),
           ],
         ),
       ),
