@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -37,6 +38,222 @@ void main() {
       final profile = await client.get('accounts/profile/') as Map;
       expect(profile['display_name'], 'Pengguna');
       expect(paths, ['/api/v1/accounts/login/', '/api/v1/accounts/profile/']);
+    },
+  );
+  test(
+    'requests private photos only from the API with token and blocks redirects',
+    () async {
+      FlutterSecureStorage.setMockInitialValues({'auth_token': 'test-token'});
+      final requests = <http.Request>[];
+      final client = ApiClient(
+        client: MockClient((request) async {
+          requests.add(request);
+          if (request.url.path.endsWith('/8/')) {
+            return http.Response(
+              '',
+              302,
+              headers: {'location': 'https://example.test/photo'},
+            );
+          }
+          expect(request.headers['Accept'], '*/*');
+          return http.Response.bytes(
+            [1, 2, 3],
+            200,
+            headers: {'content-type': 'image/png'},
+          );
+        }),
+      );
+      addTearDown(client.dispose);
+
+      await expectLater(
+        client.getWardrobePhoto(7),
+        throwsA(isA<ApiException>()),
+      );
+      expect(requests, isEmpty);
+      await client.restoreSession();
+      expect(await client.getWardrobePhoto(7), [1, 2, 3]);
+      final request = requests.single;
+      expect(request.url.origin, client.baseUrl);
+      expect(request.url.path, '/api/v1/wardrobe/photos/7/');
+      expect(request.headers['Authorization'], 'Token test-token');
+      expect(request.followRedirects, isFalse);
+      await expectLater(
+        client.getWardrobePhoto(8),
+        throwsA(isA<ApiException>()),
+      );
+      expect(requests, hasLength(2));
+    },
+  );
+
+  test('uploads an active item with repeated photo fields and token', () async {
+    FlutterSecureStorage.setMockInitialValues({'auth_token': 'test-token'});
+    final client = ApiClient(
+      client: MockClient((request) async {
+        expect(request.url.path, '/api/v1/wardrobe/items/');
+        expect(request.method, 'POST');
+        expect(request.followRedirects, isFalse);
+        expect(request.headers['Authorization'], 'Token test-token');
+        expect(
+          request.headers['content-type'],
+          startsWith('multipart/form-data; boundary='),
+        );
+        expect(request.body, contains('name="category"\r\n\r\n7'));
+        expect(request.body, contains('name="name"\r\n\r\nKemeja'));
+        expect(request.body, contains('name="status"\r\n\r\nactive'));
+        expect(request.body, contains('name="photos"; filename="front.jpg"'));
+        expect(request.body, contains('name="photos"; filename="back.jpg"'));
+        return http.Response('{"id":42}', 201);
+      }),
+    );
+    addTearDown(client.dispose);
+
+    Future<Map<String, dynamic>> upload() => client.createWardrobeItem(
+      name: ' Kemeja ',
+      categoryId: 7,
+      photos: [
+        (filename: 'front.jpg', bytes: Uint8List.fromList([1, 2])),
+        (filename: 'back.jpg', bytes: Uint8List.fromList([3, 4])),
+      ],
+    );
+
+    await expectLater(
+      upload(),
+      throwsA(
+        isA<ApiException>().having((error) => error.statusCode, 'status', 401),
+      ),
+    );
+    await client.restoreSession();
+    expect((await upload())['id'], 42);
+  });
+
+  test(
+    'patch sends photo replacements and delete accepts an empty 204',
+    () async {
+      FlutterSecureStorage.setMockInitialValues({'auth_token': 'test-token'});
+      final methods = <String>[];
+      final client = ApiClient(
+        client: MockClient((request) async {
+          methods.add(request.method);
+          expect(request.url.path, '/api/v1/wardrobe/items/42/');
+          expect(request.headers['Authorization'], 'Token test-token');
+          expect(request.followRedirects, isFalse);
+          if (request.method == 'PATCH') {
+            expect(request.body, contains('name="delete_photos[0]"\r\n\r\n11'));
+            expect(request.body, contains('name="photos"; filename="new.png"'));
+            return http.Response('{"id":42}', 200);
+          }
+          expect(request.method, 'DELETE');
+          expect(request.body, isEmpty);
+          return http.Response('', 204);
+        }),
+      );
+      addTearDown(client.dispose);
+      await client.restoreSession();
+      final item = await client.updateWardrobeItem(
+        itemId: 42,
+        name: 'Kemeja',
+        categoryId: 3,
+        newPhotos: [
+          (filename: 'new.png', bytes: Uint8List.fromList([1, 2])),
+        ],
+        deletePhotoIds: [11],
+      );
+      expect(item['id'], 42);
+      await client.deleteWardrobeItem(42);
+      expect(methods, ['PATCH', 'DELETE']);
+    },
+  );
+
+  test(
+    'reads a versioned private outfit preview from the configured backend',
+    () async {
+      FlutterSecureStorage.setMockInitialValues({'auth_token': 'test-token'});
+      const id = '36c307d0-40f9-4b8c-b690-cfb6c4d454ff';
+      final paths = <String>[];
+      final client = ApiClient(
+        client: MockClient((request) async {
+          paths.add(request.url.path);
+          expect(request.method, 'GET');
+          expect(request.headers['Authorization'], 'Token test-token');
+          expect(request.url.queryParameters, {'version': '3'});
+          if (request.url.path.endsWith('/image/')) {
+            expect(request.headers['Accept'], '*/*');
+            expect(request.followRedirects, isFalse);
+            return http.Response.bytes(
+              [1, 2, 3],
+              200,
+              headers: {'content-type': 'image/png'},
+            );
+          }
+          return http.Response(
+            '{"preview_status":"ready","preview_url":"https://example.test/image"}',
+            200,
+          );
+        }),
+      );
+      addTearDown(client.dispose);
+
+      await expectLater(
+        client.getOutfitPreviewImage(id, 3),
+        throwsA(isA<ApiException>()),
+      );
+      expect(paths, isEmpty);
+      await client.restoreSession();
+      expect(await client.getOutfitPreviewStatus(id, 3), 'ready');
+      expect(await client.getOutfitPreviewImage(id, 3), [1, 2, 3]);
+      expect(paths, [
+        '/api/v1/outfits/conversations/$id/preview/',
+        '/api/v1/outfits/conversations/$id/preview/image/',
+      ]);
+    },
+  );
+
+  test(
+    'uses only match-only routes and sends the preview POST with its version',
+    () async {
+      FlutterSecureStorage.setMockInitialValues({'auth_token': 'test-token'});
+      const id = '84450fa9-06ee-4818-be3d-e35eddd1094b';
+      final paths = <String>[];
+      final api = ApiClient(
+        client: MockClient((request) async {
+          paths.add(request.url.path);
+          expect(request.method, 'POST');
+          expect(request.followRedirects, isFalse);
+          expect(request.headers['Authorization'], 'Token test-token');
+          final body = jsonDecode(request.body) as Map;
+          if (request.url.path.endsWith('/preview/')) {
+            expect(request.url.queryParameters, {'version': '2'});
+            expect(body, isEmpty);
+            return http.Response('{"preview_status":"queued"}', 200);
+          }
+          expect(body['request_key'], id);
+          if (request.url.path.endsWith('/match/')) {
+            expect(body['version'], 1);
+          } else {
+            expect(body['recommendation'], 'best');
+          }
+          return http.Response('{}', 200);
+        }),
+      );
+      addTearDown(api.dispose);
+      await api.restoreSession();
+      await api.matchOutfit(
+        prompt: 'best',
+        requestKey: id,
+        recommendation: 'best',
+      );
+      await api.matchOutfit(
+        prompt: 'acak',
+        requestKey: id,
+        conversationId: id,
+        version: 1,
+      );
+      expect(await api.generateOutfitPreview(id, 2), 'queued');
+      expect(paths, [
+        '/api/v1/outfits/matches/',
+        '/api/v1/outfits/conversations/$id/match/',
+        '/api/v1/outfits/conversations/$id/preview/',
+      ]);
     },
   );
 

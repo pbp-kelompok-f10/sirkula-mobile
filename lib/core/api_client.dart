@@ -1,7 +1,8 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/foundation.dart' show ChangeNotifier, kIsWeb;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
@@ -23,6 +24,7 @@ class ApiClient extends ChangeNotifier {
   final http.Client _client;
   final FlutterSecureStorage _storage;
   String? _token;
+  int _sessionRevision = 0;
 
   /// Cookie session Django. Keranjang di backend disimpan di session, jadi
   /// cookie ini harus dikirim ulang agar isi keranjang tidak hilang di
@@ -39,10 +41,334 @@ class ApiClient extends ChangeNotifier {
 
   bool get isAuthenticated => _token != null;
 
+  int get sessionRevision => _sessionRevision;
+
   Future<void> restoreSession() async {
-    _token = await _storage.read(key: 'auth_token');
-    _sessionId = await _storage.read(key: _sessionKey);
+    final revision = _sessionRevision;
+    final token = await _storage.read(key: 'auth_token');
+    final sessionId = await _storage.read(key: _sessionKey);
+    if (revision != _sessionRevision) return;
+    _sessionId = sessionId;
+    _setToken(token);
+  }
+
+  void _setToken(String? token) {
+    if (_token == token) return;
+    _token = token;
+    _sessionRevision++;
     notifyListeners();
+  }
+
+  Future<Uint8List> getWardrobePhoto(int photoId) => _getPrivateImage(
+    Uri.parse('$baseUrl/api/v1/wardrobe/photos/$photoId/'),
+    contentTypes: const {'image/jpeg', 'image/png', 'image/webp'},
+    maxBytes: 5 * 1024 * 1024,
+  );
+
+  Future<String> getOutfitPreviewStatus(
+    String conversationId,
+    int version,
+  ) async {
+    final path = _outfitPreviewPath(conversationId, version);
+    if (!isAuthenticated) {
+      throw const ApiException('Masuk untuk melihat preview.', statusCode: 401);
+    }
+    final revision = _sessionRevision;
+    final body = await get('$path?version=$version');
+    if (revision != _sessionRevision) {
+      throw const ApiException('Sesi telah berubah.', statusCode: 401);
+    }
+    if (body is Map && body['preview_status'] is String) {
+      return body['preview_status'] as String;
+    }
+    throw const ApiException('Status preview tidak dapat dibaca.');
+  }
+
+  Future<Uint8List> getOutfitPreviewImage(
+    String conversationId,
+    int version,
+  ) async {
+    final path = _outfitPreviewPath(conversationId, version);
+    return _getPrivateImage(
+      Uri.parse('$baseUrl/api/v1/${path}image/')
+          .replace(queryParameters: {'version': '$version'}),
+      contentTypes: const {'image/png'},
+      maxBytes: 20 * 1024 * 1024,
+    );
+  }
+
+  String _outfitPreviewPath(String conversationId, int version) {
+    final uuid = RegExp(
+      r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+    );
+    if (!uuid.hasMatch(conversationId) || version < 0) {
+      throw const ApiException('Percakapan atau versi preview tidak valid.');
+    }
+    return 'outfits/conversations/$conversationId/preview/';
+  }
+
+  Future<dynamic> matchOutfit({
+    required String prompt,
+    required String requestKey,
+    String? recommendation,
+    String? conversationId,
+    int? version,
+  }) {
+    final String path;
+    if (conversationId == null) {
+      path = 'outfits/matches/';
+    } else {
+      _outfitPreviewPath(conversationId, version ?? 0);
+      path = 'outfits/conversations/$conversationId/match/';
+    }
+    return _postOutfit(path, {
+      'prompt': prompt,
+      'request_key': requestKey,
+      if (recommendation != null && conversationId == null)
+        'recommendation': recommendation,
+      if (version != null && conversationId != null) 'version': version,
+    });
+  }
+
+  Future<String> generateOutfitPreview(
+    String conversationId,
+    int version,
+  ) async {
+    final path = _outfitPreviewPath(conversationId, version);
+    final result = await _postOutfit('$path?version=$version', {});
+    if (result is Map && result['preview_status'] is String) {
+      return result['preview_status'] as String;
+    }
+    throw const ApiException('Status preview tidak dapat dibaca.');
+  }
+
+  Future<dynamic> _postOutfit(String path, Map<String, dynamic> body) async {
+    final abort = Completer<void>();
+    final request =
+        http.AbortableRequest(
+            'POST',
+            Uri.parse('$baseUrl/api/v1/$path'),
+            abortTrigger: abort.future,
+          )
+          ..headers['Content-Type'] = 'application/json'
+          ..body = jsonEncode(body);
+    return _sendAuthenticatedMutation(
+      request,
+      abort,
+      timeout: const Duration(seconds: 90),
+      subject: 'outfit',
+    );
+  }
+
+  Future<Uint8List> _getPrivateImage(
+    Uri uri, {
+    required Set<String> contentTypes,
+    required int maxBytes,
+  }) async {
+    final token = _token;
+    final revision = _sessionRevision;
+    if (token == null) {
+      throw const ApiException('Masuk untuk melihat foto.', statusCode: 401);
+    }
+
+    // Use the configured backend and photo ID, never a URL from the payload.
+    final abort = Completer<void>();
+    final request =
+        http.AbortableRequest('GET', uri, abortTrigger: abort.future)
+          ..followRedirects = false
+          ..headers['Authorization'] = 'Token $token'
+          // DRF negotiates a renderer before returning the binary response.
+          ..headers['Accept'] = '*/*';
+
+    try {
+      final bytes = await _readPrivateImage(request, contentTypes, maxBytes)
+          .timeout(
+            const Duration(seconds: 20),
+            onTimeout: () {
+              abort.complete();
+              throw const ApiException('Waktu memuat foto habis.');
+            },
+          );
+      if (revision != _sessionRevision) {
+        throw const ApiException('Sesi telah berubah.', statusCode: 401);
+      }
+      return bytes;
+    } on http.ClientException {
+      throw const ApiException('Foto tidak dapat dimuat.');
+    }
+  }
+
+  Future<Uint8List> _readPrivateImage(
+    http.BaseRequest request,
+    Set<String> contentTypes,
+    int maxBytes,
+  ) async {
+    final response = await _client.send(request);
+    final contentType = response.headers['content-type']?.split(';').first;
+    if (response.statusCode != 200 ||
+        !contentTypes.contains(contentType) ||
+        (response.contentLength ?? 0) > maxBytes) {
+      await response.stream.listen(null).cancel();
+      throw ApiException(
+        'Foto tidak tersedia.',
+        statusCode: response.statusCode,
+      );
+    }
+    final bytes = BytesBuilder(copy: false);
+    await for (final chunk in response.stream) {
+      if (bytes.length + chunk.length > maxBytes) {
+        throw const ApiException('Ukuran foto melebihi batas.');
+      }
+      bytes.add(chunk);
+    }
+    return bytes.takeBytes();
+  }
+
+  Future<Map<String, dynamic>> createWardrobeItem({
+    required String name,
+    required int categoryId,
+    required List<({String filename, Uint8List bytes})> photos,
+  }) async {
+    final token = _token;
+    if (token == null) {
+      throw const ApiException(
+        'Masuk untuk menambahkan pakaian.',
+        statusCode: 401,
+      );
+    }
+    final itemName = name.trim();
+    if (itemName.isEmpty || categoryId <= 0) {
+      throw const ApiException('Isi nama pakaian dan pilih kategori.');
+    }
+    if (photos.isEmpty || photos.length > 5) {
+      throw const ApiException('Pilih satu sampai lima foto.');
+    }
+    if (photos.any(
+      (photo) => photo.bytes.isEmpty || photo.bytes.length > 5000000,
+    )) {
+      throw const ApiException('Setiap foto harus berukuran maksimal 5 MB.');
+    }
+
+    return _saveWardrobeItem(
+      method: 'POST',
+      path: 'wardrobe/items/',
+      fields: {'name': itemName, 'category': '$categoryId', 'status': 'active'},
+      photos: photos,
+    );
+  }
+
+  Future<Map<String, dynamic>> updateWardrobeItem({
+    required int itemId,
+    required String name,
+    required int categoryId,
+    required List<({String filename, Uint8List bytes})> newPhotos,
+    required List<int> deletePhotoIds,
+  }) {
+    final itemName = name.trim();
+    if (itemName.isEmpty || itemName.length > 100 || categoryId <= 0) {
+      throw const ApiException(
+        'Isi nama maksimal 100 karakter dan pilih kategori.',
+      );
+    }
+    if (newPhotos.length > 5 ||
+        newPhotos.any(
+          (photo) => photo.bytes.isEmpty || photo.bytes.length > 5000000,
+        )) {
+      throw const ApiException(
+        'Pilih maksimal lima foto baru, masing-masing maksimal 5 MB.',
+      );
+    }
+    return _saveWardrobeItem(
+      method: 'PATCH',
+      path: 'wardrobe/items/$itemId/',
+      fields: {
+        'name': itemName,
+        'category': '$categoryId',
+        for (final (index, id) in deletePhotoIds.indexed)
+          'delete_photos[$index]': '$id',
+      },
+      photos: newPhotos,
+    );
+  }
+
+  Future<void> deleteWardrobeItem(int itemId) async {
+    final abort = Completer<void>();
+    await _sendAuthenticatedMutation(
+      http.AbortableRequest(
+        'DELETE',
+        Uri.parse('$baseUrl/api/v1/wardrobe/items/$itemId/'),
+        abortTrigger: abort.future,
+      ),
+      abort,
+    );
+  }
+
+  Future<Map<String, dynamic>> _saveWardrobeItem({
+    required String method,
+    required String path,
+    required Map<String, String> fields,
+    required List<({String filename, Uint8List bytes})> photos,
+  }) async {
+    final abort = Completer<void>();
+    final request =
+        http.AbortableMultipartRequest(
+            method,
+            Uri.parse('$baseUrl/api/v1/$path'),
+            abortTrigger: abort.future,
+          )
+          ..fields.addAll(fields)
+          ..files.addAll(
+            photos.map(
+              (photo) => http.MultipartFile.fromBytes(
+                'photos',
+                photo.bytes,
+                filename: photo.filename,
+              ),
+            ),
+          );
+    final body = await _sendAuthenticatedMutation(request, abort);
+    if (body is Map<String, dynamic>) return body;
+    throw const ApiException('Respons pakaian tidak valid.');
+  }
+
+  Future<dynamic> _sendAuthenticatedMutation(
+    http.BaseRequest request,
+    Completer<void> abort, {
+    Duration timeout = const Duration(seconds: 60),
+    String subject = 'lemari',
+  }) async {
+    final token = _token;
+    if (token == null) {
+      throw const ApiException('Masuk untuk melanjutkan.', statusCode: 401);
+    }
+    final revision = _sessionRevision;
+    request
+      ..followRedirects = false
+      ..headers['Accept'] = 'application/json'
+      ..headers['Authorization'] = 'Token $token';
+    final http.Response response;
+    try {
+      response = await _client
+          .send(request)
+          .then(http.Response.fromStream)
+          .timeout(
+            timeout,
+            onTimeout: () {
+              abort.complete();
+              throw ApiException(
+                'Waktu habis. Periksa kembali hasil di $subject.',
+              );
+            },
+          );
+    } on http.ClientException {
+      throw ApiException(
+        'Koneksi terputus. Periksa kembali hasil di $subject.',
+      );
+    }
+    if (revision != _sessionRevision) {
+      throw const ApiException('Sesi telah berubah.', statusCode: 401);
+    }
+    return _decodeResponse(response);
   }
 
   Future<dynamic> get(String path) => _request('GET', path);
@@ -256,20 +582,18 @@ class ApiClient extends ChangeNotifier {
     }
 
     await _storage.write(key: 'auth_token', value: token);
-    _token = token;
     // Keranjang milik pengguna sebelumnya tidak boleh terbawa.
     _sessionId = null;
     await _saveSession();
-    notifyListeners();
+    _setToken(token);
   }
 
   Future<void> logout() async {
     await post('accounts/logout/', {});
     await _storage.delete(key: 'auth_token');
-    _token = null;
     _sessionId = null;
     await _saveSession();
-    notifyListeners();
+    _setToken(null);
   }
 
   Future<dynamic> register({
