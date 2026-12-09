@@ -7,7 +7,11 @@ import 'package:sirkula_mobile/core/layout/layout.dart';
 import 'data/transactions_repository.dart';
 import 'order_detail_page.dart';
 
-/// Kode QRIS untuk membayar pesanan yang baru dibuat.
+/// Konfirmasi pembayaran pesanan.
+///
+/// Sirkula tidak memakai payment gateway: backend melunasi pesanan saat
+/// checkout. Pesanan lama yang masih menunggu dilunasi otomatis sekali lewat
+/// endpoint `payment-status` ketika halaman ini dibuka.
 class PaymentPage extends StatefulWidget {
   const PaymentPage({super.key, required this.repository, required this.order});
 
@@ -20,33 +24,31 @@ class PaymentPage extends StatefulWidget {
 
 class _PaymentPageState extends State<PaymentPage> {
   late Map<String, dynamic> _order = widget.order;
-  bool _checking = false;
+  bool _confirming = false;
+  String? _error;
 
   bool get _paid => _order['payment_status'] == 'PAID';
   bool get _failed => _order['payment_status'] == 'FAILED';
 
-  Future<void> _check() async {
-    setState(() => _checking = true);
-    try {
-      final order = await widget.repository.checkPayment(_order['id']);
-      if (!mounted) return;
-      setState(() => _order = order);
-      if (!_paid && !_failed) {
-        _message('Pembayaran belum diterima. Coba lagi sebentar lagi.');
-      } else {
-        ScaffoldMessenger.of(context).hideCurrentSnackBar();
-      }
-    } on ApiException catch (error) {
-      if (mounted) _message(error.message);
-    } finally {
-      if (mounted) setState(() => _checking = false);
-    }
+  @override
+  void initState() {
+    super.initState();
+    if (!_paid && !_failed) _confirm();
   }
 
-  void _message(String text) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
+  Future<void> _confirm() async {
+    setState(() {
+      _confirming = true;
+      _error = null;
+    });
+    try {
+      final order = await widget.repository.checkPayment(_order['id']);
+      if (mounted) setState(() => _order = order);
+    } on ApiException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } finally {
+      if (mounted) setState(() => _confirming = false);
+    }
   }
 
   void _openOrder() {
@@ -63,7 +65,13 @@ class _PaymentPageState extends State<PaymentPage> {
 
   @override
   Widget build(BuildContext context) {
-    final qr = '${_order['payment_qr_url'] ?? ''}';
+    final title = _paid
+        ? 'Pembayaran berhasil!'
+        : _failed
+        ? 'Pembayaran gagal'
+        : _confirming
+        ? 'Memproses pembayaran…'
+        : 'Pembayaran belum selesai';
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -77,12 +85,11 @@ class _PaymentPageState extends State<PaymentPage> {
         bottom: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (!_paid && !_failed) ...[
+            if (_error != null && !_confirming) ...[
               SirkulaButton(
-                label: 'Cek status pembayaran',
+                label: 'Coba lagi',
                 icon: LucideIcons.refreshCw,
-                loading: _checking,
-                onPressed: _check,
+                onPressed: _confirm,
               ),
               const SizedBox(height: SirkulaSpacing.sm),
             ],
@@ -95,13 +102,26 @@ class _PaymentPageState extends State<PaymentPage> {
         body: ListView(
           padding: const EdgeInsets.all(SirkulaSpacing.page),
           children: [
+            const SizedBox(height: SirkulaSpacing.xl),
+            Center(
+              child: _confirming
+                  ? const SizedBox(
+                      width: 96,
+                      height: 96,
+                      child: CircularProgressIndicator(),
+                    )
+                  : Icon(
+                      _paid ? LucideIcons.circleCheck : LucideIcons.circleX,
+                      size: 120,
+                      color: _paid
+                          ? SirkulaColors.accent
+                          : SirkulaColors.disabled,
+                    ),
+            ),
+            const SizedBox(height: SirkulaSpacing.xl),
             Center(
               child: Text(
-                _paid
-                    ? 'Pembayaran berhasil!'
-                    : _failed
-                    ? 'Pembayaran gagal atau kedaluwarsa'
-                    : 'Scan QRIS untuk membayar',
+                title,
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontSize: 18,
@@ -117,41 +137,16 @@ class _PaymentPageState extends State<PaymentPage> {
                 style: const TextStyle(color: SirkulaColors.textMuted),
               ),
             ),
-            const SizedBox(height: SirkulaSpacing.xl),
-            Center(
-              child: Container(
-                width: 260,
-                height: 260,
-                padding: const EdgeInsets.all(SirkulaSpacing.md),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(SirkulaRadius.lg),
-                  border: Border.all(color: const Color(0xffe4e4dc)),
+            if (_error case final error?) ...[
+              const SizedBox(height: SirkulaSpacing.md),
+              Center(
+                child: Text(
+                  error,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
-                child: _paid
-                    ? const Icon(
-                        LucideIcons.circleCheck,
-                        size: 120,
-                        color: SirkulaColors.accent,
-                      )
-                    : qr.isEmpty || _failed
-                    ? const Icon(
-                        LucideIcons.qrCode,
-                        size: 120,
-                        color: SirkulaColors.disabled,
-                      )
-                    : Image.network(
-                        qr,
-                        fit: BoxFit.contain,
-                        errorBuilder: (_, _, _) => const Center(
-                          child: Text(
-                            'Kode QR tidak dapat dimuat.',
-                            textAlign: TextAlign.center,
-                          ),
-                        ),
-                      ),
               ),
-            ),
+            ],
             const SizedBox(height: SirkulaSpacing.xl),
             Center(
               child: Text(
@@ -170,6 +165,16 @@ class _PaymentPageState extends State<PaymentPage> {
                 style: const TextStyle(color: SirkulaColors.textMuted),
               ),
             ),
+            if (_paid) ...[
+              const SizedBox(height: SirkulaSpacing.md),
+              const Center(
+                child: Text(
+                  'Pesanan diteruskan ke penjual untuk dikonfirmasi.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: SirkulaColors.textMuted),
+                ),
+              ),
+            ],
           ],
         ),
       ),

@@ -187,40 +187,45 @@ void main() {
       expect(mine.map((p) => p.id), contains(thrift.id));
     });
 
-    test('cart, checkout with QRIS, payment check and order status', () async {
-      final repo = TransactionsRepository(buyer);
-      await repo.addToCart(thrift.id);
-      final cart = await repo.fetchCart();
-      expect(cart.map((e) => '${e.product['id']}'), contains('${thrift.id}'));
+    test(
+      'cart, checkout paid at once, payment check and order status',
+      () async {
+        final repo = TransactionsRepository(buyer);
+        await repo.addToCart(thrift.id);
+        final cart = await repo.fetchCart();
+        expect(cart.map((e) => '${e.product['id']}'), contains('${thrift.id}'));
 
-      final order = await repo.checkout(
-        selected: cart.where((e) => e.product['id'] == thrift.id).toList(),
-        cart: cart,
-        form: const CheckoutForm(
-          address: 'Jl. Uji Integrasi No. 1, Depok',
-          phoneNumber: '081234567890',
-          purchaseMethod: 'COD',
-          shippingMethod: 'REGULAR',
-        ),
-      );
-      expect('${order['payment_qr_url']}', startsWith('http'));
-      expect(num.parse('${order['total']}'), 30000 + 2500 + 1000);
+        final order = await repo.checkout(
+          selected: cart.where((e) => e.product['id'] == thrift.id).toList(),
+          cart: cart,
+          form: const CheckoutForm(
+            address: 'Jl. Uji Integrasi No. 1, Depok',
+            phoneNumber: '081234567890',
+            purchaseMethod: 'COD',
+            shippingMethod: 'REGULAR',
+          ),
+        );
+        // Tanpa payment gateway: pesanan langsung lunas.
+        expect(order['payment_status'], 'PAID');
+        expect(order['paid_at'], isNotNull);
+        expect(num.parse('${order['total']}'), 30000 + 2500 + 1000);
 
-      final checked = await repo.checkPayment(order['id']);
-      expect(checked['id'], order['id']);
+        final checked = await repo.checkPayment(order['id']);
+        expect(checked['payment_status'], 'PAID');
 
-      final sellerOrders = await TransactionsRepository(seller)
-          .fetchOrders(role: 'seller');
-      expect(sellerOrders.map((o) => o['id']), contains(order['id']));
-      final confirmed = await TransactionsRepository(seller)
-          .updateStatus(order['id'], 'CONFIRMED');
-      expect(confirmed['status'], 'CONFIRMED');
-      // Penjual tidak boleh melompati status.
-      await expectLater(
-        TransactionsRepository(seller).updateStatus(order['id'], 'COMPLETED'),
-        throwsA(isA<ApiException>()),
-      );
-    });
+        final sellerOrders = await TransactionsRepository(seller)
+            .fetchOrders(role: 'seller');
+        expect(sellerOrders.map((o) => o['id']), contains(order['id']));
+        final confirmed = await TransactionsRepository(seller)
+            .updateStatus(order['id'], 'CONFIRMED');
+        expect(confirmed['status'], 'CONFIRMED');
+        // Penjual tidak boleh melompati status.
+        await expectLater(
+          TransactionsRepository(seller).updateStatus(order['id'], 'COMPLETED'),
+          throwsA(isA<ApiException>()),
+        );
+      },
+    );
   });
 
   group('bartering', () {

@@ -17,8 +17,8 @@ const _actionLabels = {
 
 /// Detail satu pesanan: barang, pengiriman, pembayaran, dan riwayat status.
 ///
-/// Penjual ([asSeller]) bisa mengubah status; pembeli bisa membuka kembali
-/// QRIS selama pesanan belum dibayar.
+/// Penjual ([asSeller]) bisa mengubah status; pembeli bisa menyelesaikan
+/// pembayaran pesanan lama yang belum lunas.
 class OrderDetailPage extends StatefulWidget {
   const OrderDetailPage({
     super.key,
@@ -151,7 +151,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
     if (order['payment_status'] == 'PENDING' &&
         order['status'] != 'CANCELLED') {
       return SirkulaButton(
-        label: 'Bayar dengan QRIS',
+        label: 'Selesaikan pembayaran',
         onPressed: () => _openPayment(order),
       );
     }

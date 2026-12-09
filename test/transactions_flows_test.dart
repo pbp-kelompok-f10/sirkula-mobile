@@ -16,7 +16,9 @@ class FlowApi extends FakeTransactionsApi {
   bool loggedIn = true;
   bool failOrders = false;
   ApiException? paymentError;
-  String paymentStatus = 'PENDING';
+
+  /// Backend melunasi pesanan yang masih menunggu.
+  String paymentStatus = 'PAID';
 
   @override
   bool get isAuthenticated => loggedIn;
@@ -160,48 +162,49 @@ void main() {
       PaymentPage(repository: TransactionsRepository(api), order: api.order),
     );
 
-    testWidgets('says the payment has not arrived yet', (tester) async {
+    String payCall() => 'POST transactions/orders/7/payment-status/';
+
+    testWidgets('settles a pending order automatically once', (tester) async {
       await pumpPayment(tester);
 
-      await _tap(tester, find.text('Cek status pembayaran'));
-
-      expect(api.calls, contains('POST transactions/orders/7/payment-status/'));
-      expect(find.textContaining('Pembayaran belum diterima'), findsOneWidget);
-      expect(find.text('Cek status pembayaran'), findsOneWidget);
-    });
-
-    testWidgets('marks the order as paid and hides the check button', (
-      tester,
-    ) async {
-      api.paymentStatus = 'PAID';
-      await pumpPayment(tester);
-
-      await _tap(tester, find.text('Cek status pembayaran'));
-
+      expect(api.calls.where((c) => c == payCall()), hasLength(1));
+      expect(find.text('Pembayaran berhasil!'), findsOneWidget);
       expect(find.text('Status: Lunas'), findsOneWidget);
+      expect(find.text('Coba lagi'), findsNothing);
       expect(find.text('Cek status pembayaran'), findsNothing);
     });
 
-    testWidgets('marks the order as failed and hides the check button', (
+    testWidgets('a paid order is shown without another request', (
       tester,
     ) async {
+      api.order = {...api.order, 'payment_status': 'PAID'};
+      await pumpPayment(tester);
+
+      expect(api.calls, isNot(contains(payCall())));
+      expect(find.text('Pembayaran berhasil!'), findsOneWidget);
+    });
+
+    testWidgets('a failed order is shown as failed', (tester) async {
       api.paymentStatus = 'FAILED';
       await pumpPayment(tester);
 
-      await _tap(tester, find.text('Cek status pembayaran'));
-
+      expect(find.text('Pembayaran gagal'), findsOneWidget);
       expect(find.text('Status: Gagal'), findsOneWidget);
-      expect(find.text('Cek status pembayaran'), findsNothing);
     });
 
-    testWidgets('shows the API error when the check fails', (tester) async {
-      api.paymentError = const ApiException('Gateway tidak merespons.');
+    testWidgets('an error can be retried', (tester) async {
+      api.paymentError = const ApiException('Server sibuk.');
       await pumpPayment(tester);
 
-      await _tap(tester, find.text('Cek status pembayaran'));
+      expect(find.text('Server sibuk.'), findsOneWidget);
+      expect(find.text('Pembayaran belum selesai'), findsOneWidget);
 
-      expect(find.text('Gateway tidak merespons.'), findsOneWidget);
-      expect(find.text('Cek status pembayaran'), findsOneWidget);
+      api.paymentError = null;
+      await _tap(tester, find.text('Coba lagi'));
+
+      expect(find.text('Pembayaran berhasil!'), findsOneWidget);
+      expect(find.text('Server sibuk.'), findsNothing);
+      expect(api.calls.where((c) => c == payCall()), hasLength(2));
     });
 
     testWidgets('opens the order detail in place of the payment page', (
@@ -248,5 +251,22 @@ void main() {
       expect(find.byType(PaymentPage), findsNothing);
       expect(result, isTrue);
     });
+  });
+
+  testWidgets('a buyer finishes paying an old pending order', (tester) async {
+    await _pump(
+      tester,
+      OrderDetailPage(repository: TransactionsRepository(api), orderId: 7),
+    );
+
+    await _tap(tester, find.text('Selesaikan pembayaran'));
+
+    expect(find.byType(PaymentPage), findsOneWidget);
+    expect(find.text('Pembayaran berhasil!'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    // Detail dimuat ulang dan tombol pembayaran hilang.
+    expect(find.text('Selesaikan pembayaran'), findsNothing);
+    expect(find.text('Lunas'), findsWidgets);
   });
 }
