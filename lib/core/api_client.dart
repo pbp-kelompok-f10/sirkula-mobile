@@ -25,7 +25,8 @@ class ApiClient extends ChangeNotifier {
 
   static const _configuredBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'https://zayyan-ramadzaki-sirkula.pws.cs.ui.ac.id',
+    //defaultValue: 'https://zayyan-ramadzaki-sirkula.pws.cs.ui.ac.id',
+    defaultValue: 'http://127.0.0.1:8000',
   );
 
   String get baseUrl => _configuredBaseUrl.replaceFirst(RegExp(r'/+$'), '');
@@ -42,6 +43,9 @@ class ApiClient extends ChangeNotifier {
   Future<dynamic> post(String path, Map<String, dynamic> data) =>
       _request('POST', path, data);
 
+  Future<dynamic> patch(String path, Map<String, dynamic> data) =>
+      _request('PATCH', path, data);
+
   Future<dynamic> _request(
     String method,
     String path, [
@@ -55,11 +59,15 @@ class ApiClient extends ChangeNotifier {
     };
     late final http.Response response;
     try {
-      response =
-          await (method == 'GET'
-                  ? _client.get(uri, headers: headers)
-                  : _client.post(uri, headers: headers, body: jsonEncode(data)))
-              .timeout(const Duration(seconds: 20));
+      response = await (() {
+        if (method == 'GET') {
+          return _client.get(uri, headers: headers);
+        } else if (method == 'PATCH') {
+          return _client.patch(uri, headers: headers, body: jsonEncode(data));
+        } else {
+          return _client.post(uri, headers: headers, body: jsonEncode(data));
+        }
+      })().timeout(const Duration(seconds: 20));
     } catch (_) {
       throw const ApiException(
         'Tidak dapat terhubung ke server. Periksa koneksi dan alamat API.',
@@ -106,9 +114,27 @@ class ApiClient extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<dynamic> register({
+    required String fullName,
+    required String email,
+    required String password,
+    String location = '',
+  }) {
+    return post('accounts/register/', {
+      'full_name': fullName,
+      'email': email,
+      'password': password,
+      'location': location,
+    });
+  }
+  
+
   @override
   void dispose() {
     _client.close();
     super.dispose();
   }
+
 }
+
+

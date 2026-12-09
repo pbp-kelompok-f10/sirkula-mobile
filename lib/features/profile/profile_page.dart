@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import 'package:sirkula_mobile/core/api_client.dart';
 
@@ -11,14 +12,23 @@ class ProfilePage extends StatefulWidget {
 }
 
 class _ProfilePageState extends State<ProfilePage> {
-  final _formKey = GlobalKey<FormState>();
+  final _loginFormKey = GlobalKey<FormState>();
+  final _registerFormKey = GlobalKey<FormState>();
+
   final _email = TextEditingController();
   final _password = TextEditingController();
+  final _fullName = TextEditingController();
+  final _location = TextEditingController();
+
   Map<String, dynamic>? _profile;
   String? _error;
+  String? _success;
+
   bool _loading = false;
   bool _submitting = false;
   bool _obscurePassword = true;
+  bool _showRegister = false;
+
   int _request = 0;
   late bool _authenticated;
 
@@ -48,47 +58,62 @@ class _ProfilePageState extends State<ProfilePage> {
   void _onApiChanged() {
     final authenticated = widget.api.isAuthenticated;
     if (authenticated == _authenticated) return;
+
     _authenticated = authenticated;
     _request++;
+
     if (!mounted) return;
+
     setState(() {
       _profile = null;
       _error = null;
       _loading = false;
     });
+
     if (authenticated) _loadProfile();
   }
 
   Future<void> _loadProfile() async {
     final request = ++_request;
+
     setState(() {
       _loading = true;
       _error = null;
     });
+
     try {
       final data = await widget.api.get('accounts/profile/');
+
       if (data is! Map) {
         throw const FormatException('Format profil tidak dikenali.');
       }
+
       if (!mounted || request != _request) return;
+
       setState(() => _profile = Map<String, dynamic>.from(data));
     } catch (error) {
       if (!mounted || request != _request) return;
       setState(() => _error = 'Gagal memuat profil: $error');
     } finally {
-      if (mounted && request == _request) setState(() => _loading = false);
+      if (mounted && request == _request) {
+        setState(() => _loading = false);
+      }
     }
   }
 
   Future<void> _login() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (!_loginFormKey.currentState!.validate()) return;
+
     setState(() {
       _submitting = true;
       _error = null;
+      _success = null;
     });
+
     try {
       await widget.api.login(_email.text.trim(), _password.text);
       _password.clear();
+
       if (mounted && widget.api.isAuthenticated && !_authenticated) {
         _onApiChanged();
       }
@@ -99,13 +124,46 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
+  Future<void> _register() async {
+    if (!_registerFormKey.currentState!.validate()) return;
+
+    setState(() {
+      _submitting = true;
+      _error = null;
+      _success = null;
+    });
+
+    try {
+      await widget.api.register(
+        fullName: _fullName.text.trim(),
+        email: _email.text.trim(),
+        password: _password.text,
+        location: _location.text.trim(),
+      );
+
+      if (!mounted) return;
+
+      setState(() {
+        _showRegister = false;
+        _success = 'Registrasi berhasil! Silakan masuk dengan akunmu.';
+        _password.clear();
+      });
+    } catch (error) {
+      if (mounted) setState(() => _error = 'Gagal mendaftar: $error');
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
   Future<void> _logout() async {
     setState(() {
       _submitting = true;
       _error = null;
     });
+
     try {
       await widget.api.logout();
+
       if (mounted && widget.api.isAuthenticated != _authenticated) {
         _onApiChanged();
       }
@@ -122,6 +180,8 @@ class _ProfilePageState extends State<ProfilePage> {
     widget.api.removeListener(_onApiChanged);
     _email.dispose();
     _password.dispose();
+    _fullName.dispose();
+    _location.dispose();
     super.dispose();
   }
 
@@ -130,12 +190,17 @@ class _ProfilePageState extends State<ProfilePage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+
     return Scaffold(
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 600),
-            child: _authenticated ? _buildProfile(theme) : _buildLogin(theme),
+            child: _authenticated
+                ? _buildProfile(theme)
+                : _showRegister
+                    ? _buildRegister(theme)
+                    : _buildLogin(theme),
           ),
         ),
       ),
@@ -146,7 +211,7 @@ class _ProfilePageState extends State<ProfilePage> {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
       child: Form(
-        key: _formKey,
+        key: _loginFormKey,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -164,7 +229,6 @@ class _ProfilePageState extends State<ProfilePage> {
             const SizedBox(height: 8),
             Text(
               'Masuk untuk melihat profil dan menggunakan akunmu.',
-              style: theme.textTheme.bodyMedium,
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 28),
@@ -177,47 +241,39 @@ class _ProfilePageState extends State<ProfilePage> {
                 labelText: 'Email',
                 border: OutlineInputBorder(),
               ),
-              validator: (value) => (value == null || value.trim().isEmpty)
-                  ? 'Masukkan email.'
-                  : null,
+              validator: (value) =>
+                  value == null || value.trim().isEmpty
+                      ? 'Masukkan email.'
+                      : null,
             ),
             const SizedBox(height: 16),
-            TextFormField(
-              controller: _password,
-              enabled: !_submitting,
-              obscureText: _obscurePassword,
-              autofillHints: const [AutofillHints.password],
-              onFieldSubmitted: (_) {
-                if (!_submitting) _login();
-              },
-              decoration: InputDecoration(
-                labelText: 'Kata sandi',
-                border: const OutlineInputBorder(),
-                suffixIcon: IconButton(
-                  tooltip: _obscurePassword
-                      ? 'Tampilkan kata sandi'
-                      : 'Sembunyikan kata sandi',
-                  onPressed: () =>
-                      setState(() => _obscurePassword = !_obscurePassword),
-                  icon: Icon(
-                    _obscurePassword
-                        ? Icons.visibility_outlined
-                        : Icons.visibility_off_outlined,
-                  ),
-                ),
-              ),
-              validator: (value) => (value == null || value.isEmpty)
-                  ? 'Masukkan kata sandi.'
-                  : null,
-            ),
+            _passwordField(),
             if (_error != null) ...[
               const SizedBox(height: 16),
               Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
             ],
+            if (_success != null) ...[
+              const SizedBox(height: 16),
+              Text(
+                _success!,
+                style: TextStyle(color: theme.colorScheme.primary),
+              ),
+            ],
             const SizedBox(height: 24),
             FilledButton(
               onPressed: _submitting ? null : _login,
-              child: Text(_submitting ? 'Sedang masuk…' : 'Masuk'),
+              child: Text(_submitting ? 'Sedang masuk...' : 'Masuk'),
+            ),
+            const SizedBox(height: 12),
+            TextButton(
+              onPressed: _submitting
+                  ? null
+                  : () => setState(() {
+                        _showRegister = true;
+                        _error = null;
+                        _success = null;
+                      }),
+              child: const Text('Belum punya akun? Daftar'),
             ),
           ],
         ),
@@ -225,8 +281,128 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
+  Widget _buildRegister(ThemeData theme) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
+      child: Form(
+        key: _registerFormKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Icon(
+              Icons.person_add_alt_1,
+              size: 56,
+              color: theme.colorScheme.primary,
+            ),
+            const SizedBox(height: 20),
+            Text(
+              'Buat Akun Sirkula',
+              style: theme.textTheme.headlineSmall,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 28),
+            TextFormField(
+              controller: _fullName,
+              enabled: !_submitting,
+              decoration: const InputDecoration(
+                labelText: 'Nama lengkap',
+                border: OutlineInputBorder(),
+              ),
+              validator: (value) =>
+                  value == null || value.trim().length < 2
+                      ? 'Nama minimal 2 karakter.'
+                      : null,
+            ),
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _email,
+              enabled: !_submitting,
+              keyboardType: TextInputType.emailAddress,
+              decoration: const InputDecoration(
+                labelText: 'Email',
+                border: OutlineInputBorder(),
+              ),
+              validator: (value) {
+                if (value == null || value.trim().isEmpty) {
+                  return 'Masukkan email.';
+                }
+                if (!value.trim().contains('@')) {
+                  return 'Format email tidak valid.';
+                }
+                return null;
+              },
+            ),
+            const SizedBox(height: 16),
+            _passwordField(),
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _location,
+              enabled: !_submitting,
+              decoration: const InputDecoration(
+                labelText: 'Lokasi (opsional)',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 16),
+              Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
+            ],
+            const SizedBox(height: 24),
+            FilledButton(
+              onPressed: _submitting ? null : _register,
+              child: Text(_submitting ? 'Sedang mendaftar...' : 'Daftar'),
+            ),
+            const SizedBox(height: 12),
+            TextButton(
+              onPressed: _submitting
+                  ? null
+                  : () => setState(() {
+                        _showRegister = false;
+                        _error = null;
+                      }),
+              child: const Text('Sudah punya akun? Masuk'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _passwordField() {
+    return TextFormField(
+      controller: _password,
+      enabled: !_submitting,
+      obscureText: _obscurePassword,
+      autofillHints: const [AutofillHints.password],
+      onFieldSubmitted: (_) {
+        if (!_submitting && !_showRegister) _login();
+      },
+      decoration: InputDecoration(
+        labelText: 'Kata sandi',
+        border: const OutlineInputBorder(),
+        suffixIcon: IconButton(
+          tooltip: _obscurePassword
+              ? 'Tampilkan kata sandi'
+              : 'Sembunyikan kata sandi',
+          onPressed: () =>
+              setState(() => _obscurePassword = !_obscurePassword),
+          icon: Icon(
+            _obscurePassword
+                ? Icons.visibility_outlined
+                : Icons.visibility_off_outlined,
+          ),
+        ),
+      ),
+      validator: (value) =>
+          value == null || value.isEmpty ? 'Masukkan kata sandi.' : null,
+    );
+  }
+
   Widget _buildProfile(ThemeData theme) {
-    if (_loading) return const Center(child: CircularProgressIndicator());
+    if (_loading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
     if (_profile == null) {
       return Center(
         child: Padding(
@@ -253,16 +429,19 @@ class _ProfilePageState extends State<ProfilePage> {
         ),
       );
     }
+
     final displayName = _value('display_name');
     final fullName = _value('full_name');
     final username = _value('username');
     final name = displayName.isNotEmpty
         ? displayName
         : (fullName.isNotEmpty ? fullName : username);
+
     final avatar = _value('avatar');
     final avatarUrl = avatar.isEmpty
         ? null
         : Uri.tryParse(widget.api.baseUrl)?.resolve(avatar).toString();
+
     return ListView(
       padding: const EdgeInsets.all(24),
       children: [
@@ -284,7 +463,6 @@ class _ProfilePageState extends State<ProfilePage> {
           Text(
             _value('email'),
             textAlign: TextAlign.center,
-            style: theme.textTheme.bodyMedium,
           ),
         ],
         const SizedBox(height: 28),
@@ -296,7 +474,10 @@ class _ProfilePageState extends State<ProfilePage> {
         _profileField('Bio', _value('bio')),
         _profileField('Skor reputasi', _value('reputation_score')),
         _profileField('Skor kualitas barang', _value('item_quality_score')),
-        _profileField('Transaksi berhasil', _value('successful_transactions')),
+        _profileField(
+          'Transaksi berhasil',
+          _value('successful_transactions'),
+        ),
         if (_error != null) ...[
           const SizedBox(height: 16),
           Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
@@ -305,7 +486,7 @@ class _ProfilePageState extends State<ProfilePage> {
         OutlinedButton.icon(
           onPressed: _submitting ? null : _logout,
           icon: const Icon(Icons.logout),
-          label: Text(_submitting ? 'Sedang keluar…' : 'Keluar'),
+          label: Text(_submitting ? 'Sedang keluar...' : 'Keluar'),
         ),
       ],
     );
@@ -313,6 +494,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
   Widget _profileField(String label, String value) {
     if (value.isEmpty) return const SizedBox.shrink();
+
     return ListTile(
       contentPadding: EdgeInsets.zero,
       title: Text(label),
