@@ -503,7 +503,7 @@ Sirkula menerapkan beberapa prinsip keamanan untuk melindungi data dan aktivitas
 
 | Nama | NPM | Pembagian Modul |
 |---|---|---|
-| **Zayyan Ramadzaki Firdaus** | 2506550955 | Marketplace dan Discovery Map |
+| **Zayyan Ramadzaki Firdaus** | 2506550955 | Marketplace dan Discovery Map serta Video Promotional |
 | **Rayyan Raditia Pramana** | 2506598955 | Transcations dan Outfits |
 | **Ilman Ghani Awliya** | 2506656803 | Bartering Systems |
 | **Farel Boston Corinthians Nadeak** | 2506548490 | Wardrobe |
