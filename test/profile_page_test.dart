@@ -66,7 +66,11 @@ Future<void> _pump(WidgetTester tester, ApiClient api) async {
   tester.view.physicalSize = const Size(430, 1600);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(MaterialApp(home: ProfilePage(api: api)));
+  await tester.pumpWidget(
+    MaterialApp(
+      home: Scaffold(body: ProfilePage(api: api)),
+    ),
+  );
   await tester.pumpAndSettle();
 }
 

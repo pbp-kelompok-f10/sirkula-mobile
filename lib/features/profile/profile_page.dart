@@ -167,9 +167,11 @@ class _ProfilePageState extends State<ProfilePage> {
       );
     } catch (error) {
       if (mounted) {
-        setState(() {
-          _error = 'Gagal mengunggah foto: $error';
-        });
+        final message = 'Gagal mengunggah foto: $error';
+        setState(() => _error = message);
+        // Pesan di dasar halaman bisa tidak terlihat; tampilkan juga di atas.
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(message)));
       }
     } finally {
       if (mounted) {
@@ -275,8 +277,10 @@ class _ProfilePageState extends State<ProfilePage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    return Scaffold(
-      body: SafeArea(
+    // Sudah berada di dalam Scaffold milik AppShell; cukup permukaan Material.
+    return Material(
+      color: Theme.of(context).scaffoldBackgroundColor,
+      child: SafeArea(
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 600),
