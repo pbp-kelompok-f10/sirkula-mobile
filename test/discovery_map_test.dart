@@ -11,6 +11,7 @@ class MockDiscoveryApiClient extends ApiClient {
   bool authenticated;
   bool failLocations = false;
   bool failReverseGeocode = false;
+  Map<String, dynamic>? lastSavedPlaceBody;
   final List<String> requestedPaths = <String>[];
   final List<Map<String, dynamic>> savedPlaces = <Map<String, dynamic>>[];
   int _nextSavedId = 1;
@@ -143,6 +144,7 @@ class MockDiscoveryApiClient extends ApiClient {
   Future<dynamic> post(String path, Map<String, dynamic> data) async {
     requestedPaths.add('POST:$path');
     if (path == 'marketplace/map/saved-places/') {
+      lastSavedPlaceBody = data;
       final created = {
         'id': _nextSavedId++,
         'name': data['name'],
@@ -270,6 +272,9 @@ void main() {
 
     expect(api.savedPlaces.length, 1);
     expect(find.text('Kampus UI'), findsOneWidget);
+    // Backend menyimpan koordinat dengan enam desimal.
+    expect(api.lastSavedPlaceBody!['latitude'], matches(r'^-?\d+\.\d{6}$'));
+    expect(api.lastSavedPlaceBody!['longitude'], matches(r'^-?\d+\.\d{6}$'));
 
     await tester.tap(find.byTooltip('Hapus Kampus UI'));
     await tester.pumpAndSettle();

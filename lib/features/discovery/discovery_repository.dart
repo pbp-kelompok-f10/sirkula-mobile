@@ -114,8 +114,8 @@ class DiscoveryRepository {
       'name': name.trim(),
       'address_label': addressLabel.trim(),
       'notes': notes.trim(),
-      'latitude': latitude.toStringAsFixed(2),
-      'longitude': longitude.toStringAsFixed(2),
+      'latitude': latitude.toStringAsFixed(6),
+      'longitude': longitude.toStringAsFixed(6),
     });
     return SavedPlace.fromJson(Map<String, dynamic>.from(data as Map));
   }
@@ -132,8 +132,8 @@ class DiscoveryRepository {
       'name': name.trim(),
       'address_label': addressLabel.trim(),
       'notes': notes.trim(),
-      'latitude': latitude.toStringAsFixed(2),
-      'longitude': longitude.toStringAsFixed(2),
+      'latitude': latitude.toStringAsFixed(6),
+      'longitude': longitude.toStringAsFixed(6),
     });
     return SavedPlace.fromJson(Map<String, dynamic>.from(data as Map));
   }
