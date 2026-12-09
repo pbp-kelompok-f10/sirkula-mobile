@@ -125,6 +125,15 @@ class FakeBarterApi extends ApiClient {
   Future<dynamic> post(String path, Map<String, dynamic> data) async {
     if (postError != null) throw postError!;
     posts[path] = data;
+    if (path.endsWith('/agree_mou/')) {
+      final role = myProducts.any((p) => p['id'] == 1)
+          ? 'proposer'
+          : 'recipient';
+      offerExtra = {
+        ...offerExtra,
+        '${role}_mou_agreed_at': '2026-12-09T08:00Z',
+      };
+    }
     // Tiru transisi status backend agar halaman memuat ulang status baru.
     offerStatus = switch (path.split('/').reversed.elementAt(1)) {
       'accept' => 'ACCEPTED',
@@ -519,6 +528,90 @@ void main() {
       await tester.pageBack();
       await tester.pumpAndSettle();
       expect(find.text('MoU Barter Telah Disetujui'), findsOneWidget);
+    });
+  });
+
+  group('OfferDetailPage with MoU stored by the backend', () {
+    void backendMou(FakeBarterApi api, {String? proposer, String? recipient}) {
+      api
+        ..offerStatus = 'ACCEPTED'
+        ..offerExtra = {
+          'proposer_mou_agreed_at': proposer,
+          'recipient_mou_agreed_at': recipient,
+        };
+    }
+
+    Finder shipButton() => find.widgetWithText(
+      ElevatedButton,
+      'Konfirmasi Pengiriman (Input Resi)',
+    );
+
+    testWidgets('shipping is locked until the MoU is agreed and saved', (
+      tester,
+    ) async {
+      backendMou(api);
+      await _pump(tester, OfferDetailPage(api: api, offerId: 5));
+
+      expect(
+        find.text('Setujui MoU barter sebelum mengirim resi.'),
+        findsOneWidget,
+      );
+      expect(tester.widget<ElevatedButton>(shipButton()).onPressed, isNull);
+
+      await _tap(tester, 'Surat Kesepakatan Barter (MoU)');
+      await _tap(tester, 'SAYA SETUJU DENGAN MOU INI');
+      await _tap(tester, 'Simpan & Konfirmasi Persetujuan');
+
+      expect(api.posts.keys, ['bartering/offers/5/agree_mou/']);
+      expect(find.text('Persetujuan MoU berhasil diproses.'), findsOneWidget);
+      expect(find.text('MoU Barter Telah Disetujui'), findsOneWidget);
+      expect(tester.widget<ElevatedButton>(shipButton()).onPressed, isNotNull);
+    });
+
+    testWidgets('an MoU agreed earlier is read from the backend', (
+      tester,
+    ) async {
+      backendMou(api, proposer: '2026-12-08T08:00:00Z');
+      await _pump(tester, OfferDetailPage(api: api, offerId: 5));
+
+      expect(find.text('MoU Barter Telah Disetujui'), findsOneWidget);
+      expect(tester.widget<ElevatedButton>(shipButton()).onPressed, isNotNull);
+
+      // Meninjau ulang tidak mengirim persetujuan kedua.
+      await _tap(tester, 'MoU Barter Telah Disetujui');
+      await _tap(tester, 'Simpan & Konfirmasi Persetujuan');
+      expect(api.posts, isEmpty);
+    });
+
+    testWidgets('the other party\'s agreement does not unlock shipping', (
+      tester,
+    ) async {
+      backendMou(api, recipient: '2026-12-08T08:00:00Z');
+      await _pump(tester, OfferDetailPage(api: api, offerId: 5));
+
+      expect(find.text('Surat Kesepakatan Barter (MoU)'), findsOneWidget);
+      expect(tester.widget<ElevatedButton>(shipButton()).onPressed, isNull);
+    });
+
+    testWidgets('a failed agreement keeps shipping locked', (tester) async {
+      backendMou(api);
+      await _pump(tester, OfferDetailPage(api: api, offerId: 5));
+      api.postError = const ApiException(
+        'MoU hanya dapat disetujui sebelum pengiriman.',
+      );
+
+      await _tap(tester, 'Surat Kesepakatan Barter (MoU)');
+      await _tap(tester, 'SAYA SETUJU DENGAN MOU INI');
+      await _tap(tester, 'Simpan & Konfirmasi Persetujuan');
+
+      expect(
+        find.text(
+          'Gagal memproses aksi: MoU hanya dapat disetujui sebelum pengiriman.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Surat Kesepakatan Barter (MoU)'), findsOneWidget);
+      expect(tester.widget<ElevatedButton>(shipButton()).onPressed, isNull);
     });
   });
 
