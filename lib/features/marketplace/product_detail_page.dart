@@ -4,6 +4,7 @@ import 'package:sirkula_mobile/features/transactions/cart_page.dart';
 import 'package:sirkula_mobile/features/marketplace/marketplace_models.dart';
 import 'package:sirkula_mobile/features/marketplace/marketplace_repository.dart';
 import 'package:sirkula_mobile/features/marketplace/marketplace_widgets.dart';
+import 'package:sirkula_mobile/features/marketplace/seller_products_page.dart';
 
 class ProductDetailPage extends StatefulWidget {
   const ProductDetailPage({
@@ -27,7 +28,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
   String _activeImage = '';
   bool _loading = true;
   bool _submittingCart = false;
-  bool _following = false;
+  bool _isOwnProduct = false;
   Object? _error;
 
   @override
@@ -44,6 +45,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
     });
     try {
       final product = await _repository.fetchProductDetail(widget.productId);
+      final username = await widget.api.currentUsername();
       List<MarketplaceProduct> relatedBarter = const [];
       List<MarketplaceProduct> relatedThrift = const [];
       try {
@@ -67,6 +69,10 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
       if (!mounted) return;
       setState(() {
         _product = product;
+        _isOwnProduct =
+            username != null &&
+            product.sellerUsername.isNotEmpty &&
+            username == product.sellerUsername;
         _activeImage = product.image.isNotEmpty
             ? product.image
             : (product.gallery.isNotEmpty ? product.gallery.first.image : '');
@@ -415,67 +421,89 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
             ),
         ],
         const SizedBox(height: 22),
-        Row(
-          children: [
-            Expanded(
-              child: SizedBox(
-                height: 48,
-                child: FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: MarketplacePalette.primary,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+        if (_isOwnProduct)
+          _OwnProductNotice(
+            onManage: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => SellerProductsPage(api: widget.api),
+              ),
+            ),
+          )
+        else
+          Row(
+            children: [
+              Expanded(
+                child: SizedBox(
+                  height: 48,
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: MarketplacePalette.primary,
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
-                  ),
-                  onPressed: product.isBarter
-                      ? () => _openBarterOfferDialog(product)
-                      : _openCart,
-                  icon: Icon(
-                    product.isBarter
-                        ? Icons.swap_horiz_rounded
-                        : Icons.shopping_bag_outlined,
-                    size: 18,
-                  ),
-                  label: Text(
-                    product.isBarter ? 'Hubungi Pemilik' : 'Lihat Keranjang',
+                    onPressed: product.isBarter
+                        ? () => _openBarterOfferDialog(product)
+                        : _openCart,
+                    icon: Icon(
+                      product.isBarter
+                          ? Icons.swap_horiz_rounded
+                          : Icons.shopping_bag_outlined,
+                      size: 18,
+                    ),
+                    label: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        product.isBarter
+                            ? 'Hubungi Pemilik'
+                            : 'Lihat Keranjang',
+                        maxLines: 1,
+                      ),
+                    ),
                   ),
                 ),
               ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: SizedBox(
-                height: 48,
-                child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: MarketplacePalette.primary,
-                    side: BorderSide(
-                      color: (!product.isBarter && product.isAvailable)
-                          ? MarketplacePalette.primary
-                          : MarketplacePalette.border,
-                      width: 1.6,
+              const SizedBox(width: 10),
+              Expanded(
+                child: SizedBox(
+                  height: 48,
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: MarketplacePalette.primary,
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      side: BorderSide(
+                        color: (!product.isBarter && product.isAvailable)
+                            ? MarketplacePalette.primary
+                            : MarketplacePalette.border,
+                        width: 1.6,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+                    onPressed:
+                        (!product.isBarter &&
+                            product.isAvailable &&
+                            !_submittingCart)
+                        ? () => _addToCart(product)
+                        : null,
+                    icon: const Icon(
+                      Icons.add_shopping_cart_outlined,
+                      size: 18,
                     ),
-                  ),
-                  onPressed:
-                      (!product.isBarter &&
-                          product.isAvailable &&
-                          !_submittingCart)
-                      ? () => _addToCart(product)
-                      : null,
-                  icon: const Icon(Icons.add_shopping_cart_outlined, size: 18),
-                  label: Text(
-                    _submittingCart ? 'Menyimpan...' : 'Masukkan Keranjang',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                    label: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        _submittingCart ? 'Menyimpan...' : '+ Keranjang',
+                        maxLines: 1,
+                      ),
+                    ),
                   ),
                 ),
               ),
-            ),
-          ],
-        ),
+            ],
+          ),
         const Divider(height: 36),
         Row(
           children: [
@@ -513,25 +541,6 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                   ),
                 ],
               ),
-            ),
-            FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: _following
-                    ? MarketplacePalette.softMint
-                    : MarketplacePalette.primary,
-                foregroundColor: _following
-                    ? MarketplacePalette.primary
-                    : Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-              onPressed: () => setState(() => _following = !_following),
-              icon: Icon(
-                _following ? Icons.check : Icons.add_circle_outline,
-                size: 16,
-              ),
-              label: Text(_following ? 'Mengikuti' : 'Follow'),
             ),
           ],
         ),
@@ -704,6 +713,38 @@ class _BarterOfferDialogState extends State<_BarterOfferDialog> {
           child: const Text('Kirim Tawaran'),
         ),
       ],
+    );
+  }
+}
+
+class _OwnProductNotice extends StatelessWidget {
+  const _OwnProductNotice({required this.onManage});
+
+  final VoidCallback onManage;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: MarketplacePalette.softMint,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'Ini produkmu, jadi tidak bisa dibeli atau dibarter sendiri.',
+            style: TextStyle(color: MarketplacePalette.heading),
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: onManage,
+            icon: const Icon(Icons.edit_outlined, size: 18),
+            label: const Text('Kelola di Produk Saya'),
+          ),
+        ],
+      ),
     );
   }
 }

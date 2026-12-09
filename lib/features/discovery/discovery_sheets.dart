@@ -557,6 +557,7 @@ class _LocationSearchSheetState extends State<LocationSearchSheet> {
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
                   foregroundColor: DiscoveryPalette.primary,
+                  minimumSize: const Size.fromHeight(48),
                   side: const BorderSide(color: DiscoveryPalette.primary),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),

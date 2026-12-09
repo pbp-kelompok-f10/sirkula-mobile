@@ -105,7 +105,7 @@ abstract final class SirkulaTheme {
           backgroundColor: SirkulaColors.primary,
           foregroundColor: Colors.white,
           disabledBackgroundColor: SirkulaColors.disabled,
-          minimumSize: const Size.fromHeight(48),
+          minimumSize: const Size(0, 48),
           shape: rounded,
           textStyle: const TextStyle(
             fontFamily: 'Poppins',
@@ -117,7 +117,7 @@ abstract final class SirkulaTheme {
         style: OutlinedButton.styleFrom(
           foregroundColor: SirkulaColors.primary,
           backgroundColor: SirkulaColors.cream,
-          minimumSize: const Size.fromHeight(48),
+          minimumSize: const Size(0, 48),
           side: const BorderSide(color: SirkulaColors.primary, width: 1.5),
           shape: rounded,
           textStyle: const TextStyle(

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sirkula_mobile/core/theme/sirkula_theme.dart';
 import 'package:sirkula_mobile/features/marketplace/marketplace_page.dart';
 import 'package:sirkula_mobile/features/marketplace/product_detail_page.dart';
 import 'package:sirkula_mobile/features/marketplace/product_form_page.dart';
@@ -136,7 +137,7 @@ void main() {
         authenticated: false,
       );
 
-      await _tap(tester, find.text('Masukkan Keranjang'));
+      await _tap(tester, find.text('+ Keranjang'));
 
       expect(find.textContaining('Silakan login'), findsOneWidget);
       expect(
@@ -150,7 +151,7 @@ void main() {
     ) async {
       await _pump(tester, (api) => ProductDetailPage(api: api, productId: 1));
 
-      await _tap(tester, find.text('Masukkan Keranjang'));
+      await _tap(tester, find.text('+ Keranjang'));
       await _tap(tester, find.text('Lihat'));
       expect(find.byType(CartPage), findsOneWidget);
       tester.state<NavigatorState>(find.byType(Navigator)).pop();
@@ -169,10 +170,49 @@ void main() {
       expect(find.byType(CartPage), findsOneWidget);
     });
 
+    testWidgets('renders with the app theme on a narrow phone', (tester) async {
+      tester.view.physicalSize = const Size(360, 1600);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      final api = MockMarketplaceApiClient();
+      addTearDown(api.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: SirkulaTheme.light,
+          home: ProductDetailPage(api: api, productId: 1),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('Tracksuit Jacket'), findsWidgets);
+      expect(find.text('Lihat Keranjang'), findsOneWidget);
+      expect(find.text('+ Keranjang'), findsOneWidget);
+      expect(find.text('Follow'), findsNothing);
+    });
+
+    testWidgets('own products hide buy and barter actions', (tester) async {
+      final api = await _pump(
+        tester,
+        (api) => ProductDetailPage(api: api, productId: 1),
+        setUp: (api) => api.username = 'zayyan',
+      );
+
+      expect(find.textContaining('Ini produkmu'), findsOneWidget);
+      expect(find.text('+ Keranjang'), findsNothing);
+      expect(find.text('Lihat Keranjang'), findsNothing);
+      await _tap(tester, find.text('Kelola di Produk Saya'));
+      expect(find.byType(SellerProductsPage), findsOneWidget);
+      expect(
+        api.requestedPaths,
+        isNot(contains('POST:transactions/cart/items/1/')),
+      );
+    });
+
     testWidgets('barter products cannot be added to the cart', (tester) async {
       await _pump(tester, (api) => ProductDetailPage(api: api, productId: 2));
 
-      final button = find.widgetWithText(OutlinedButton, 'Masukkan Keranjang');
+      final button = find.widgetWithText(OutlinedButton, '+ Keranjang');
       await tester.ensureVisible(button);
       expect(tester.widget<OutlinedButton>(button).onPressed, isNull);
     });
