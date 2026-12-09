@@ -11,6 +11,7 @@ import 'features/home/home_page.dart';
 import 'features/marketplace/marketplace_page.dart';
 import 'features/profile/profile_page.dart';
 import 'features/transactions/cart_page.dart';
+import 'features/transactions/notifications_page.dart';
 import 'features/transactions/transactions_page.dart';
 import 'features/wardrobe/wardrobe_page.dart';
 import 'features/profile/welcome_page.dart';
@@ -163,6 +164,18 @@ class _AppShellState extends State<AppShell> {
                 header: SirkulaHeader(
                   title: _tabs[_selected].label,
                   showBack: false,
+                  actions: [
+                    if (_selected == 3)
+                      IconButton(
+                        tooltip: 'Notifikasi',
+                        icon: const Icon(LucideIcons.bell),
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => NotificationsPage(api: widget.api),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
                 body: page,
               ),

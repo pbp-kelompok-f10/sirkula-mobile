@@ -6,6 +6,7 @@ import 'package:sirkula_mobile/features/discovery/discovery_page.dart';
 import 'package:sirkula_mobile/features/marketplace/seller_products_page.dart';
 import 'package:sirkula_mobile/features/profile/change_password_page.dart';
 import 'package:sirkula_mobile/features/profile/profile_info_sheets.dart';
+import 'package:sirkula_mobile/features/profile/reviews_page.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({
@@ -728,6 +729,11 @@ class _ProfilePageState extends State<ProfilePage> {
                 Icons.info_outline,
                 'Tentang Sirkula',
                 () => showAboutSirkulaSheet(context),
+              ),
+              _profileMenuRow(
+                Icons.reviews_outlined,
+                'Ulasan pengguna',
+                () => _push(ReviewsPage(api: widget.api)),
               ),
             ],
             borderColor,
